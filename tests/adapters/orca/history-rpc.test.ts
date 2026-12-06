@@ -190,7 +190,7 @@ describe('createRpcHistoryPortFromTransport', () => {
       method: 'getTransaction',
       params: [
         SIG,
-        { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+        { encoding: 'json', maxSupportedTransactionVersion: 1, commitment: 'confirmed' },
       ],
     });
     expect(tx).toEqual({
@@ -231,6 +231,91 @@ describe('createRpcHistoryPortFromTransport', () => {
         { account: SOURCE, mint: MINT.SOL, decimals: 9 },
         { account: DESTINATION, mint: MINT.SOL, decimals: 9 },
       ],
+    });
+  });
+
+  it('reads a version 1 transaction, which the RPC refuses to a client capped at version 0', async () => {
+    // Shape of a mainnet v1 response (December 2026): no addressTableLookups, a
+    // transactionConfig, top-level instructions carrying stackHeight 1, and empty
+    // loadedAddresses. Like the RPC, the fake answers -32015 when the request's
+    // version cap is below 1.
+    const v1 = {
+      slot: 600,
+      blockTime: 1_700_000_100,
+      version: 1,
+      transactionIndex: 3,
+      transaction: {
+        signatures: [SIG],
+        message: {
+          accountKeys: [PROGRAM, TOKEN_PROGRAM, SOURCE, DESTINATION],
+          header: {
+            numRequiredSignatures: 1,
+            numReadonlySignedAccounts: 0,
+            numReadonlyUnsignedAccounts: 2,
+          },
+          recentBlockhash: fakeAddress(45),
+          transactionConfig: { computeUnitLimit: 200_000 },
+          instructions: [compiled(0, [2, 3], [7], 1)],
+        },
+      },
+      meta: {
+        err: null,
+        fee: 5000,
+        computeUnitsConsumed: 1000,
+        costUnits: 1500,
+        preBalances: [],
+        postBalances: [],
+        innerInstructions: [
+          { index: 0, instructions: [compiled(1, [2, 3], [3, 9, 0, 0, 0, 0, 0, 0, 0], 2)] },
+        ],
+        loadedAddresses: { writable: [], readonly: [] },
+        preTokenBalances: [],
+        postTokenBalances: [],
+        logMessages: [],
+        rewards: [],
+        status: { Ok: null },
+      },
+    };
+    const requests: Request[] = [];
+    const transport = (async ({ payload }: { payload: unknown }) => {
+      const request = payload as Request & { id: number };
+      requests.push(request);
+      const cap = (request.params[1] as { maxSupportedTransactionVersion?: number })
+        .maxSupportedTransactionVersion;
+      return Promise.resolve(
+        cap === undefined || cap < 1
+          ? {
+              jsonrpc: '2.0',
+              id: request.id,
+              error: { code: -32015, message: 'Transaction version (1) is not supported' },
+            }
+          : { jsonrpc: '2.0', id: request.id, result: v1 },
+      );
+    }) as RpcTransport;
+
+    const tx = await createRpcHistoryPortFromTransport(transport).getTransaction(SIG);
+
+    expect(tx).toEqual({
+      signature: SIG,
+      slot: 600n,
+      unixTimeSeconds: 1_700_000_100,
+      failed: false,
+      instructions: [
+        {
+          programAddress: PROGRAM,
+          accounts: [SOURCE, DESTINATION],
+          data: Uint8Array.from([7]),
+          children: [
+            {
+              programAddress: TOKEN_PROGRAM,
+              accounts: [SOURCE, DESTINATION],
+              data: Uint8Array.from([3, 9, 0, 0, 0, 0, 0, 0, 0]),
+              children: [],
+            },
+          ],
+        },
+      ],
+      tokenBalances: [],
     });
   });
 

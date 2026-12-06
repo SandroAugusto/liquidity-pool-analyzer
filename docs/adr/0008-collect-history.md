@@ -35,6 +35,14 @@ Three facts about collect transactions shape the reader:
 past facts with no such constraint, and the state port's recorded fixtures stay
 unchanged.
 
+**Transaction versions up to 1.** Mainnet carries version 1 transactions, and the
+RPC refuses to return one to a request capped at version 0, which would make a
+position's whole history unreadable. `getTransaction` asks for
+`maxSupportedTransactionVersion: 1`. `@solana/kit` 5.5 types the parameter as
+`'legacy' | 0`, so the value is cast; kit stays at 5.x (ADR-0004). The `json` fields
+the reader uses have the same shape in v1. A newer version is refused by the RPC, and
+that error stops the read rather than skipping the transaction.
+
 **Attribution by call tree.** The live port rebuilds each top-level instruction's tree
 of invoked instructions from the inner instructions' `stackHeight`. A collect's amounts
 are the SPL `transfer` / `transferChecked` instructions that **the collect itself**
