@@ -56,6 +56,7 @@ pnpm exit-time-study --from 2024-11-01 --to 2026-11-01 [--step minute]   # publi
 pnpm exit-time-diagnostics --from 2024-11-01 --to 2026-11-01 [--seeds 20]  # what explains it
 pnpm exit-time-forecast --from 2024-11-01 --to 2026-11-01 --split 2025-11-01  # out-of-sample forecasts
 pnpm proxy-basis <snapshots.jsonl …>   # Orca pool prices vs. the Coinbase cross price
+pnpm fee-volatility <snapshots.jsonl …> [--widths 0.05,0.1]   # fees vs. divergence cost per range width
 ```
 
 All changes go through pull requests; `main` is protected. See

@@ -633,3 +633,27 @@ position account's transaction history.
   against two-year volatility, and showed a loss at every range width; the same fees
   against the volatility of their own intervals show the opposite. Fee and volatility
   must come from the same interval.
+- Now measured by `pnpm fee-volatility`: on the first nine days of snapshots of the
+  0.05 % pool, fees were 1.48 times the expected divergence cost (LVR), time-weighted,
+  with a median interval of 1.84, at a realised σ of 2.93 % a day. Nine days of one
+  falling, volatile stretch: one regime, not a rate to plan on.
+
+### More wrong expectations (`fee-volatility`)
+
+- **"A Coinbase close keyed at t is the price at t."** Candles are keyed by their start;
+  the close is the price one candle later. Pairing snapshots with closes by key measured
+  every interval an hour late and dropped its last return: the CLI test's ratio came out
+  3.17 instead of the hand-computed 3.09. The CLI now shifts closes to the time they were
+  observed, and the module states that its reference must be keyed that way.
+- **"Two reference samples inside an interval measure its variance."** They measure the
+  variance of the window they span. A reference that stopped halfway through a 48 h
+  interval had its half-window variance spread over the whole interval, doubling
+  fee/LVR (3.37 → 6.73) with nothing counted as skipped (review of #12). An interval is
+  now kept only if the reference has a sample within one step before each end, and
+  variance is divided by the time its samples cover.
+- **"A return across a missing candle stands in for the returns it joins."** Only for a
+  pure random walk. Inside a 48 h interval, dropping alternate hours of a reference that
+  moves back and forth turned pairs of opposite moves into flat two-hour returns while
+  the full 48 h stayed in the denominator: fee/LVR went from 3.37 to 80.8 (second review
+  of #12). An interval with a gap of more than one step between reference samples is
+  now skipped.
