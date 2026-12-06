@@ -633,3 +633,15 @@ position account's transaction history.
   against two-year volatility, and showed a loss at every range width; the same fees
   against the volatility of their own intervals show the opposite. Fee and volatility
   must come from the same interval.
+- Now measured by `pnpm fee-volatility`: on the first nine days of snapshots of the
+  0.05 % pool, fees were 1.49 times the expected divergence cost (LVR), time-weighted,
+  with a median interval of 1.82, at a realised σ of 2.93 % a day. Nine days of one
+  falling, volatile stretch: one regime, not a rate to plan on.
+
+### More wrong expectations (`fee-volatility`)
+
+- **"A Coinbase close keyed at t is the price at t."** Candles are keyed by their start;
+  the close is the price one candle later. Pairing snapshots with closes by key measured
+  every interval an hour late and dropped its last return: the CLI test's ratio came out
+  3.17 instead of the hand-computed 3.09. The CLI now shifts closes to the time they were
+  observed, and the module states that its reference must be keyed that way.
