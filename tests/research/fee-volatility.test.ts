@@ -161,6 +161,24 @@ describe('pairFeesWithVolatility', () => {
     }
   });
 
+  // Review of #12: removing the odd hours (except the 47th) inside a 48 h interval
+  // joined pairs of opposite moves into flat two-hour returns, while the full 48 h
+  // stayed in the denominator: fee/LVR went from 3.37 to 80.8, nothing skipped.
+  it('skips an interval with a gap in the reference inside it', () => {
+    const kept = Array.from({ length: 49 }, (_, i) => i).filter((i) => i % 2 === 0 || i === 47);
+    const gappy: PriceSeries = {
+      timesSeconds: kept.map((i) => T0 + i * HOUR),
+      prices: kept.map((i) => (i % 2 === 0 ? 100 : 101)),
+    };
+    const [pool] = pairFeesWithVolatility(
+      [snap(POOL, T0, 100, 0, 0, 1n), snap(POOL, T0 + 48 * HOUR, 100, 0, 0.04, 2n)],
+      gappy,
+      HOUR,
+    );
+    expect(pool?.skipped).toEqual({ noLiquidity: 0, noReference: 1 });
+    expect(pool?.intervals).toEqual([]);
+  });
+
   it('divides the variance by the time its samples cover', () => {
     // 00:30 to 00:59 the next day: samples 00:00 to 00:00, one day of returns.
     const [pool] = pairFeesWithVolatility(

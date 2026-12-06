@@ -70,7 +70,8 @@ export interface SkippedIntervals {
   readonly noLiquidity: number;
   /**
    * The reference does not cover the interval: no sample within one reference step
-   * before its start or before its end (or fewer than two samples).
+   * before its start or before its end, a gap of more than a step between samples
+   * inside it, or fewer than two samples.
    */
   readonly noReference: number;
 }
@@ -168,8 +169,9 @@ export function pairFeesWithVolatility(
  * Sum of squared log returns of `reference` from the last sample at or before
  * `fromSeconds` to the last at or before `toSeconds`, and the time between those
  * two samples. `null` unless each is less than one step before its end of the
- * interval: a reference that stops early (or starts late, or has a gap at an
- * end) would measure the variance of another window than the fees'.
+ * interval and no two consecutive samples between them are more than a step
+ * apart: a reference that stops early, starts late or has a gap would measure
+ * the variance of another window than the fees'.
  */
 function realisedVariance(
   reference: PriceSeries,
@@ -206,6 +208,12 @@ function realisedVariance(
   }
   let sumOfSquares = 0;
   for (let i = start + 1; i <= end; i++) {
+    // A missing sample joins two returns into one. That is unbiased only for a
+    // pure random walk; with moves that reverse (an hourly price does) it hides
+    // variance while the elapsed time still counts, so the interval is skipped.
+    if ((times[i] ?? Number.NaN) - (times[i - 1] ?? Number.NaN) > stepSeconds) {
+      return null;
+    }
     const r = Math.log((prices[i] ?? Number.NaN) / (prices[i - 1] ?? Number.NaN));
     if (!Number.isFinite(r)) {
       throw new RangeError(`reference prices must be positive and finite near ${String(times[i])}`);

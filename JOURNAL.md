@@ -651,3 +651,9 @@ position account's transaction history.
   fee/LVR (3.37 → 6.73) with nothing counted as skipped (review of #12). An interval is
   now kept only if the reference has a sample within one step before each end, and
   variance is divided by the time its samples cover.
+- **"A return across a missing candle stands in for the returns it joins."** Only for a
+  pure random walk. Inside a 48 h interval, dropping alternate hours of a reference that
+  moves back and forth turned pairs of opposite moves into flat two-hour returns while
+  the full 48 h stayed in the denominator: fee/LVR went from 3.37 to 80.8 (second review
+  of #12). An interval with a gap of more than one step between reference samples is
+  now skipped.
