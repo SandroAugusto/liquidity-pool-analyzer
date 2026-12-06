@@ -66,7 +66,7 @@ function compiled(
  * 4 DESTINATION (lookup table, writable) and 5 LOOKED_UP (lookup table, readonly).
  */
 function transactionResult(
-  inner: Compiled[],
+  inner: Compiled[] | null,
   overrides: { meta?: unknown; err?: unknown } = {},
 ): unknown {
   return {
@@ -95,7 +95,8 @@ function transactionResult(
             fee: 5000,
             preBalances: [],
             postBalances: [],
-            innerInstructions: [{ index: 0, instructions: inner }],
+            // `null` is how the RPC says inner instructions were not recorded.
+            innerInstructions: inner === null ? null : [{ index: 0, instructions: inner }],
             loadedAddresses: { writable: [DESTINATION], readonly: [LOOKED_UP] },
             preTokenBalances: [
               {
@@ -251,6 +252,13 @@ describe('createRpcHistoryPortFromTransport', () => {
 
   it.each([
     ['no transaction status', transactionResult([], { meta: null }), 'no transaction status'],
+    // Unrecorded inner instructions are not "no transfers": read as an empty
+    // tree, a collect would report zero fees (review of #9).
+    [
+      'inner instructions that were not recorded',
+      transactionResult(null),
+      'inner instructions were not recorded',
+    ],
     [
       'an inner instruction without stackHeight',
       transactionResult([compiled(1, [], [1])]),

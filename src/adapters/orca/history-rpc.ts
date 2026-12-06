@@ -103,8 +103,13 @@ function historyPortFromRpc(rpc: ReadRpc): SolanaHistoryPort {
         data: Uint8Array.from(base58.encode(ix.data)),
       });
 
+      // `null` means the node did not record inner instructions, not that there
+      // were none (that is `[]`). Without them a collect's transfers are unknown.
+      if (meta.innerInstructions === null || meta.innerInstructions === undefined) {
+        throw new InvalidTransactionError(sig, 'inner instructions were not recorded');
+      }
       const inner = new Map<number, readonly CompiledInstruction[]>();
-      for (const group of meta.innerInstructions ?? []) {
+      for (const group of meta.innerInstructions) {
         inner.set(group.index, group.instructions);
       }
       const instructions = tx.transaction.message.instructions.map((ix, index) =>
