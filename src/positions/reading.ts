@@ -71,3 +71,31 @@ export interface CollectReading {
   /** Fees paid out, in token units. */
   readonly amounts: TokenAmounts;
 }
+
+/** What a {@link PositionEvent} did. */
+export type PositionEventKind = 'collect' | 'increaseLiquidity' | 'decreaseLiquidity';
+
+/**
+ * One token movement of a position, as made on chain by the protocol:
+ *
+ * - `collect`: fees paid to the owner;
+ * - `increaseLiquidity`: tokens the owner paid into the position;
+ * - `decreaseLiquidity`: tokens paid out of the position to the owner (capital,
+ *   not fees).
+ *
+ * Amounts are in token units, oriented to the pair of the
+ * {@link PositionReading} they were read for, and always non-negative: the kind
+ * gives the direction. Whether added tokens came from collected fees or from
+ * elsewhere is not on chain; a consumer decides.
+ */
+export interface PositionEvent {
+  readonly kind: PositionEventKind;
+  readonly source: ReadingSource;
+  /** Transaction that contained the instruction. */
+  readonly signature: string;
+  readonly slot: bigint;
+  /** Block time in Unix seconds; `null` when the RPC does not know it. */
+  readonly unixTimeSeconds: number | null;
+  /** Tokens moved, in token units. */
+  readonly amounts: TokenAmounts;
+}

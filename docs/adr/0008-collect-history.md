@@ -87,6 +87,23 @@ pair: each is an `InvalidTransactionError`, never a skipped collect.
 - Lint does not see which RPC methods a port calls; adding a method to either port
   remains a review item (SECURITY.md).
 
+## Amendment (2026-12-06): liquidity changes
+
+Fees collected and then put back into the position are counted twice if only
+collections are read: once as collected, once in the position's value. Telling
+reinvested fees from new capital needs the liquidity changes as well.
+
+- `readPositionEvents` reads, with the same call-tree attribution, `collect`
+  (as above), `increaseLiquidity` (`increase_liquidity`, `increase_liquidity_v2`,
+  `increase_liquidity_by_token_amounts_v2`: owner → vault transfers) and
+  `decreaseLiquidity` (`decrease_liquidity`, `decrease_liquidity_v2`: vault → owner
+  transfers). `readCollects` is now its `collect` events.
+- `reposition_liquidity_v2` moves tokens both ways within one instruction and is
+  refused (`InvalidTransactionError`) rather than split into a guessed pair of
+  events.
+- Whether added tokens came from collected fees or from elsewhere is not on chain.
+  The events say what moved; the accounting rule is the consumer's.
+
 ## Alternatives considered
 
 - **Vault or owner balance deltas.** Simplest, and wrong whenever a collect shares a
