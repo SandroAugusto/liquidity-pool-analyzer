@@ -22,7 +22,9 @@ Early. The math core (`src/math`) is implemented and tested against independentl
 computed expectations and public market data. A read-only Orca Whirlpool position
 reader exists (`pnpm positions`,
 [ADR-0004](./docs/adr/0004-orca-sdk-and-adapter-boundary.md)); it is tested offline
-against synthetic chain state.
+against synthetic chain state. Fees already collected from a position are read from its
+transaction history (`readCollects`,
+[ADR-0008](./docs/adr/0008-collect-history.md)); there is no CLI for it yet.
 A first study of exit times on public prices with synthetic positions is in
 [`docs/research/exit-time.md`](./docs/research/exit-time.md)
 ([ADR-0006](./docs/adr/0006-public-candles-for-research.md)): the model's expected

@@ -564,3 +564,34 @@ that cross price with each Orca WBTC/SOL pool's price in the fee snapshots.
 - `tests/research/proxy-basis.test.ts`: a reference bucket that closes after the
   snapshot is present with a wrong price, so using it would fail; expected basis and
   RMS figures were computed in Python, not with the module.
+
+## 2026-12-06 — Collected fees from transaction history
+
+Collected fees had been kept by hand outside the repository, so a missed collect would
+understate a position's result silently. `readCollects` (ADR-0008) reads them from the
+position account's transaction history.
+
+### Wrong expectations
+
+- **"The vault-to-owner transfers of a collect transaction are the fees."** True for a
+  transaction that only collects. The usual close flow collects, withdraws liquidity and
+  closes in one transaction, and the withdrawal pays from the same vaults to the same
+  owner accounts. A first draft, written outside the repository, summed every such
+  transfer and would have reported the position's capital as fees on close. It matched
+  on the only history it was tried on because that history had no withdrawal. Only the
+  transfers the collect instruction itself invoked count; the call tree comes from
+  `stackHeight`, and a transaction without it is refused.
+- **"No inner instructions means no transfers."** The RPC returns
+  `innerInstructions: null` when it did not record them; read as an empty tree, a
+  top-level collect reported zero fees and a collect invoked by another program
+  vanished (review of #9). It is now refused like a missing `stackHeight`.
+- **"The owner's SOL balance change is the SOL leg."** The SOL leg is usually paid into
+  a wrapped-SOL account that is closed in the same transaction, and the native balance
+  change also carries the transaction fee and the account rent.
+
+### Proof the tests have teeth
+
+- `tests/adapters/orca/read-collects.test.ts`: taking every vault-to-owner transfer in
+  the transaction instead of the collect's own fails
+  `counts only the collect’s own transfers when the same transaction withdraws liquidity`
+  (10.25 SOL and 0.01012345 WBTC reported instead of 0.25 and 0.00012345).

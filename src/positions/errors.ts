@@ -44,6 +44,20 @@ export class InvalidAccountError extends Error {
 }
 
 /**
+ * A transaction in a position's history is missing or cannot be read
+ * unambiguously, so a figure taken from the history would be incomplete.
+ */
+export class InvalidTransactionError extends Error {
+  constructor(
+    readonly signature: string,
+    readonly reason: string,
+  ) {
+    super(`Transaction ${signature} cannot be read: ${reason}`);
+    this.name = 'InvalidTransactionError';
+  }
+}
+
+/**
  * The chain kept changing under the reader: a position's range moved again
  * every time it was re-read, so no single-slot view of it could be taken.
  */

@@ -54,3 +54,20 @@ export interface PositionReading {
   /** Slot the state was read at. */
   readonly slot: bigint;
 }
+
+/**
+ * One fee collection from a position, as paid out on chain: the tokens the
+ * collect instruction transferred to the owner, in token units, oriented to
+ * the pair of the {@link PositionReading} it was read for. What the owner did
+ * with the tokens afterwards (a swap, a transfer) is not part of it.
+ */
+export interface CollectReading {
+  readonly source: ReadingSource;
+  /** Transaction that contained the collect. */
+  readonly signature: string;
+  readonly slot: bigint;
+  /** Block time in Unix seconds; `null` when the RPC does not know it. */
+  readonly unixTimeSeconds: number | null;
+  /** Fees paid out, in token units. */
+  readonly amounts: TokenAmounts;
+}
