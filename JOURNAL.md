@@ -614,3 +614,22 @@ position account's transaction history.
 - `tests/adapters/orca/history-rpc.test.ts`: the fake transport answers -32015 to a
   request capped below version 1, as the RPC does, so reverting the cap to 0 fails
   `reads a version 1 transaction, which the RPC refuses to a client capped at version 0`.
+
+## 2026-12-06 (evening) — How often the fee snapshots really run
+
+### Wrong expectations
+
+- **"A cron of `17 * * * *` gives hourly snapshots."** GitHub started 21 of about 210
+  scheduled runs in the first nine days; all 21 succeeded. Readings are 5 to 26 hours
+  apart. The workflow never failed, so nothing flagged it; it was found by counting
+  readings per pool. ADR-0007 now records the observed cadence.
+- **"Sparse readings are what limits the fee study."** Said while comparing range
+  widths, and wrong: fee growth is cumulative, so totals between readings are exact,
+  and each interval's volatility comes from hourly candles independent of the
+  snapshots. Fees and volatility pair interval by interval at any spacing. What limits
+  the study is how many volatility regimes the data covers.
+- **Pairing a fee rate from one period with volatility from another.** A first estimate
+  of fees against divergence cost took a fee rate earned in a calm stretch and set it
+  against two-year volatility, and showed a loss at every range width; the same fees
+  against the volatility of their own intervals show the opposite. Fee and volatility
+  must come from the same interval.

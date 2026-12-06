@@ -33,7 +33,7 @@ on.
 - **Which pools.** Every WBTC/SOL Whirlpool on Orca's public fee tiers, derived as
   PDAs (`whirlpoolAddressesForPair`), not a hand-picked address. The collection is of
   the pair, not of any one pool, and has nothing to do with any wallet or position.
-- **Cadence.** Hourly, by `.github/workflows/fee-snapshots.yml` at minute 17, three
+- **Cadence.** Scheduled hourly (in practice far sparser; see the amendment below), by `.github/workflows/fee-snapshots.yml` at minute 17, three
   attempts 30 s apart. The public mainnet endpoint is the default; a `SOLANA_RPC_URL`
   repository secret, if set, replaces it. A missed hour is a gap, not an error:
   analysis works on consecutive readings, whatever their spacing.
@@ -75,6 +75,27 @@ on.
   covers recent months) is possible but approximate: it lacks the active liquidity
   that converts volume into fees per unit of liquidity. It can be calibrated against
   these snapshots once they overlap. Not part of this decision.
+
+## Amendment (2026-12-06): observed cadence
+
+- **Snapshots are not hourly.** From 2026-11-27 to 2026-12-06 GitHub started 21 of the
+  roughly 210 scheduled runs; every run it started succeeded. Gaps between readings
+  ranged from 4.7 to 26.5 hours, median about 9. GitHub documents that scheduled events
+  may be delayed or dropped under load; nothing in the workflow fails.
+- **What this does not affect.** Fee growth is a cumulative counter, so fees earned
+  between two readings are exact however far apart the readings are. Realised
+  volatility for an interval comes from Coinbase hourly candles (ADR-0006), not from
+  the snapshots, so fees and volatility can still be paired interval by interval.
+- **What it does affect.** Exit detection for synthetic positions opened on readings
+  (`feeReturnUntilExit`): the discrete-monitoring bias above now applies at the actual
+  spacing, not hourly. It matters for narrow ranges, much less for wide ones. Any
+  analysis of exits must use the price series for exits and the snapshots only for
+  fees.
+- **Not adopted: an external trigger.** Calling `workflow_dispatch` hourly from an
+  outside scheduler would need a token with write access stored outside the repository,
+  next to a workflow that has `contents: write` (SECURITY.md, asset 3). The data does
+  not need it; what limits the fee study is calendar time across volatility regimes,
+  not readings per day.
 
 ## Alternatives considered
 
