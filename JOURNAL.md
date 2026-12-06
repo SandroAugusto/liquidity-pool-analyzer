@@ -595,3 +595,22 @@ position account's transaction history.
   the transaction instead of the collect's own fails
   `counts only the collect’s own transfers when the same transaction withdraws liquidity`
   (10.25 SOL and 0.01012345 WBTC reported instead of 0.25 and 0.00012345).
+
+## 2026-12-06 (later) — Version 0 is not the newest transaction
+
+### Wrong expectations
+
+- **"Version 0 is the newest transaction version, so capping at 0 loses nothing."** The
+  history reader asked for `maxSupportedTransactionVersion: 0`, following `@solana/kit`
+  5.5's type (`'legacy' | 0`). Mainnet already carries version 1 transactions: in a
+  sample of 60 recent transactions of one public lending token, 17 were v1. The RPC
+  answers a capped request for one with error -32015, so a single v1 transaction
+  touching a position would have made its whole history unreadable. It was found
+  while reading another protocol's history, before it reached a position. The reader
+  now asks for version 1; the response fields it uses have the same shape.
+
+### Proof the tests have teeth
+
+- `tests/adapters/orca/history-rpc.test.ts`: the fake transport answers -32015 to a
+  request capped below version 1, as the RPC does, so reverting the cap to 0 fails
+  `reads a version 1 transaction, which the RPC refuses to a client capped at version 0`.

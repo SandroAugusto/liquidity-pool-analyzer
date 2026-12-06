@@ -29,6 +29,20 @@ import type {
 /** Commitment for every read: confirmed by a supermajority, not yet finalised. */
 const COMMITMENT = 'confirmed';
 
+/**
+ * Newest transaction version requested. Mainnet carries version 1
+ * transactions, and the RPC refuses to return one (error -32015) to a request
+ * that caps the version at 0, so a single v1 transaction in a position's
+ * history would make the whole history unreadable.
+ *
+ * `@solana/kit` 5.5 types the parameter as `'legacy' | 0` (v1 postdates it,
+ * and kit stays at 5.x per ADR-0004), hence the cast. The `json` shape read
+ * here is the same in v1: static account keys, instructions with
+ * `stackHeight`, and `loadedAddresses` (empty, as v1 has no lookup tables).
+ * A version newer than this is still refused by the RPC, loudly.
+ */
+const MAX_TRANSACTION_VERSION = 1 as unknown as 0;
+
 type ReadRpc = ReturnType<typeof createSolanaRpc>;
 
 /** A history port reading from the RPC endpoint at `url`. */
@@ -72,7 +86,7 @@ function historyPortFromRpc(rpc: ReadRpc): SolanaHistoryPort {
       const tx = await rpc
         .getTransaction(toSignature(sig), {
           encoding: 'json',
-          maxSupportedTransactionVersion: 0,
+          maxSupportedTransactionVersion: MAX_TRANSACTION_VERSION,
           commitment: COMMITMENT,
         })
         .send();
