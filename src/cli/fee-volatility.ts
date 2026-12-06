@@ -137,7 +137,7 @@ export async function main(argv: readonly string[], deps: FeeVolatilityDeps): Pr
     new Map([...byStart].map(([t, price]) => [t + STEP_SECONDS, price]));
   const btc = atClose(await closes('BTC-USD', STEP_SECONDS, window, deps));
   const sol = atClose(await closes('SOL-USD', STEP_SECONDS, window, deps));
-  const pools = pairFeesWithVolatility(snapshots, crossPrice(btc, sol));
+  const pools = pairFeesWithVolatility(snapshots, crossPrice(btc, sol), STEP_SECONDS);
   const iso = (t: number): string => new Date(t * 1000).toISOString().slice(0, 16);
   deps.out(
     [

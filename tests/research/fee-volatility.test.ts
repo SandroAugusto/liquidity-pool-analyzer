@@ -71,7 +71,7 @@ const C = snap(POOL, T0 + 36 * HOUR + 30 * 60, 100, 0.0001, 0.0175, 3n);
 
 describe('pairFeesWithVolatility', () => {
   it('pairs each interval with the reference variance over the same interval', () => {
-    const [pool] = pairFeesWithVolatility([C, A, B], REFERENCE);
+    const [pool] = pairFeesWithVolatility([C, A, B], REFERENCE, HOUR);
 
     expect(pool?.pool).toBe(POOL);
     expect(pool?.feeRate).toBe(0.0005);
@@ -92,6 +92,7 @@ describe('pairFeesWithVolatility', () => {
     const [pool] = pairFeesWithVolatility(
       [snap(OTHER, T0, 100, 0, 0, 1n), snap(OTHER, T0 + 24 * HOUR, 121, 0.0002, 0, 2n)],
       REFERENCE,
+      HOUR,
     );
 
     // At 121 (the newer price) it would be 0.0242 / 22 = 0.0011; at 100, 0.001.
@@ -109,16 +110,22 @@ describe('pairFeesWithVolatility', () => {
         snap(POOL, late + HOUR, 100, 0, 0.004, 5n),
       ],
       REFERENCE,
+      HOUR,
     );
 
-    // 1→2 and 2→3 touch the empty reading; 4→5 sees only the reference's last sample.
-    expect(pool?.skipped).toEqual({ noLiquidity: 2, noReference: 1 });
-    expect(pool?.intervals.map((x) => x.days)).toEqual([(late - (T0 + 4 * HOUR)) / 86_400]);
+    // 1→2 and 2→3 touch the empty reading; 3→4 runs past the reference's end
+    // (truncated coverage); 4→5 sees only the reference's last sample.
+    expect(pool?.skipped).toEqual({ noLiquidity: 2, noReference: 2 });
+    expect(pool?.intervals).toEqual([]);
   });
 
   it('refuses fee growth that decreases', () => {
     expect(() =>
-      pairFeesWithVolatility([B, snap(POOL, T0 + 30 * HOUR, 100, 0.0001, 0.005, 3n)], REFERENCE),
+      pairFeesWithVolatility(
+        [B, snap(POOL, T0 + 30 * HOUR, 100, 0.0001, 0.005, 3n)],
+        REFERENCE,
+        HOUR,
+      ),
     ).toThrow(FeeGrowthDecreasedError);
   });
 
@@ -128,13 +135,49 @@ describe('pairFeesWithVolatility', () => {
       pairFeesWithVolatility(
         [snap(POOL, T0, 100, 0, 0, 1n), snap(POOL, T0 + HOUR, 100, 0, 0, 2n)],
         broken,
+        HOUR,
       ),
     ).toThrow(RangeError);
+    expect(() => pairFeesWithVolatility([A, B], REFERENCE, 0)).toThrow(RangeError);
+  });
+
+  // Review of #12: a 48 h interval against a reference that stops after 24 h measured
+  // the variance of half the interval over all of it, doubling fee/LVR (3.37 → 6.73),
+  // and counted nothing as skipped.
+  it('skips an interval the reference covers only in part, at either end', () => {
+    const interval = [snap(POOL, T0, 100, 0, 0, 1n), snap(POOL, T0 + 48 * HOUR, 100, 0, 0.04, 2n)];
+    const truncated: PriceSeries = {
+      timesSeconds: REFERENCE.timesSeconds.slice(0, 25),
+      prices: REFERENCE.prices.slice(0, 25),
+    };
+    const lateStart: PriceSeries = {
+      timesSeconds: [T0 - 10 * HOUR, ...REFERENCE.timesSeconds.slice(1, 49)],
+      prices: [101, ...REFERENCE.prices.slice(1, 49)],
+    };
+    for (const reference of [truncated, lateStart]) {
+      const [pool] = pairFeesWithVolatility(interval, reference, HOUR);
+      expect(pool?.skipped).toEqual({ noLiquidity: 0, noReference: 1 });
+      expect(pool?.intervals).toEqual([]);
+    }
+  });
+
+  it('divides the variance by the time its samples cover', () => {
+    // 00:30 to 00:59 the next day: samples 00:00 to 00:00, one day of returns.
+    const [pool] = pairFeesWithVolatility(
+      [
+        snap(POOL, T0 + 30 * 60, 100, 0, 0, 1n),
+        snap(POOL, T0 + 24 * HOUR + 59 * 60, 100, 0, 0.01, 2n),
+      ],
+      REFERENCE,
+      HOUR,
+    );
+    expect(pool?.intervals[0]?.referenceReturns).toBe(24);
+    expect(pool?.intervals[0]?.variancePerDay).toBeCloseTo(0.0023762180181002126, 15);
   });
 });
 
 describe('summarize and inRangeRates', () => {
-  const intervals = pairFeesWithVolatility([A, B, C], REFERENCE)[0]?.intervals ?? [];
+  const intervals = pairFeesWithVolatility([A, B, C], REFERENCE, HOUR)[0]?.intervals ?? [];
 
   it('weights by time and reports the median interval ratio', () => {
     const summary = summarize(intervals);

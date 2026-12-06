@@ -55,7 +55,10 @@ export interface FeeVolatilityInterval {
    * fee return per day of a centred position is this over `1 − e^(−h/2)`.
    */
   readonly feeFactorPerDay: number;
-  /** Realised variance of ln(reference price) over the interval, per day (σ²). */
+  /**
+   * Realised variance of ln(reference price) per day (σ²): squared returns over the
+   * time between the first and last reference samples used.
+   */
   readonly variancePerDay: number;
   /** Reference returns summed over the interval. */
   readonly referenceReturns: number;
@@ -65,7 +68,10 @@ export interface FeeVolatilityInterval {
 export interface SkippedIntervals {
   /** Either reading had no active liquidity: its fee growth does not move. */
   readonly noLiquidity: number;
-  /** Fewer than two reference samples fall within the interval. */
+  /**
+   * The reference does not cover the interval: no sample within one reference step
+   * before its start or before its end (or fewer than two samples).
+   */
   readonly noReference: number;
 }
 
@@ -95,7 +101,13 @@ export interface PoolFeeVolatility {
 export function pairFeesWithVolatility(
   snapshots: readonly PoolSnapshot[],
   reference: PriceSeries,
+  referenceStepSeconds: number,
 ): PoolFeeVolatility[] {
+  if (!(referenceStepSeconds > 0) || !Number.isFinite(referenceStepSeconds)) {
+    throw new RangeError(
+      `referenceStepSeconds must be positive and finite, got ${String(referenceStepSeconds)}`,
+    );
+  }
   const byPool = new Map<string, PoolSnapshot[]>();
   for (const s of snapshots) {
     const list = byPool.get(s.reading.source.pool) ?? [];
@@ -122,7 +134,7 @@ export function pairFeesWithVolatility(
       }
       const fromSeconds = older.observedAt.getTime() / 1000;
       const toSeconds = newer.observedAt.getTime() / 1000;
-      const variance = realisedVariance(reference, fromSeconds, toSeconds);
+      const variance = realisedVariance(reference, fromSeconds, toSeconds, referenceStepSeconds);
       if (variance === null) {
         noReference++;
         continue;
@@ -136,7 +148,7 @@ export function pairFeesWithVolatility(
         toSeconds,
         days,
         feeFactorPerDay: feesInQuote / (2 * Math.sqrt(price)) / days,
-        variancePerDay: variance.sumOfSquares / days,
+        variancePerDay: variance.sumOfSquares / (variance.coveredSeconds / SECONDS_PER_DAY),
         referenceReturns: variance.returns,
       });
     }
@@ -154,14 +166,17 @@ export function pairFeesWithVolatility(
 
 /**
  * Sum of squared log returns of `reference` from the last sample at or before
- * `fromSeconds` to the last at or before `toSeconds`; `null` with fewer than two
- * such samples.
+ * `fromSeconds` to the last at or before `toSeconds`, and the time between those
+ * two samples. `null` unless each is less than one step before its end of the
+ * interval: a reference that stops early (or starts late, or has a gap at an
+ * end) would measure the variance of another window than the fees'.
  */
 function realisedVariance(
   reference: PriceSeries,
   fromSeconds: number,
   toSeconds: number,
-): { sumOfSquares: number; returns: number } | null {
+  stepSeconds: number,
+): { sumOfSquares: number; returns: number; coveredSeconds: number } | null {
   const { timesSeconds: times, prices } = reference;
   let start = -1;
   let end = -1;
@@ -178,7 +193,15 @@ function realisedVariance(
       end = i;
     }
   }
-  if (start < 0 || end - start < 1) {
+  const startTime = times[start];
+  const endTime = times[end];
+  if (
+    startTime === undefined ||
+    endTime === undefined ||
+    end - start < 1 ||
+    fromSeconds - startTime >= stepSeconds ||
+    toSeconds - endTime >= stepSeconds
+  ) {
     return null;
   }
   let sumOfSquares = 0;
@@ -189,7 +212,7 @@ function realisedVariance(
     }
     sumOfSquares += r * r;
   }
-  return { sumOfSquares, returns: end - start };
+  return { sumOfSquares, returns: end - start, coveredSeconds: endTime - startTime };
 }
 
 /** Aggregates over a set of intervals, weighted by their length in days. */
