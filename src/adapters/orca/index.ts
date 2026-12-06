@@ -8,4 +8,14 @@ export type { Fixture } from './fixture.js';
 export { createRpcPort } from './rpc.js';
 export type { RawAccount, SolanaReadPort } from './port.js';
 export { FEE_TIER_INDEXES, readPools, whirlpoolAddressesForPair } from './read-pools.js';
+export { readCollects } from './read-collects.js';
+export { createRpcHistoryPort } from './history-rpc.js';
+export { MAX_SIGNATURES_PER_CALL } from './history-port.js';
+export type {
+  RawInstruction,
+  RawTokenBalance,
+  RawTransaction,
+  SignatureInfo,
+  SolanaHistoryPort,
+} from './history-port.js';
 export type { ReadPoolsOptions } from './read-pools.js';
