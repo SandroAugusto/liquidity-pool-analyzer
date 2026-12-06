@@ -657,3 +657,25 @@ position account's transaction history.
   the full 48 h stayed in the denominator: fee/LVR went from 3.37 to 80.8 (second review
   of #12). An interval with a gap of more than one step between reference samples is
   now skipped.
+
+## 2026-12-06 (night) — Reinvested fees
+
+### Wrong expectations
+
+- **"Reinvested fees are new capital."** A first fix for fees collected and put back
+  into the same position added them to the hold baseline. The hold is the
+  counterfactual of never providing liquidity, in which those fees do not exist; they
+  are the position's result whether they sit in the wallet or back in the position.
+  The double count is removed on the other side: reinvested tokens leave "fees
+  collected" because the position's value already holds them. New capital, money
+  that did not come from the position, is what changes the baseline.
+- **"A liquidity change can be read from the owner's balance change."** An increase
+  sized to one token can still move a little of the other, and a small native SOL
+  change looks like a transaction fee. The event reader takes the instruction's own
+  transfers, as for collections.
+
+### Proof the tests have teeth
+
+- `tests/adapters/orca/read-position-events.test.ts`: reading increases in the
+  vault-to-owner direction fails three tests, including the full open, collect,
+  reinvest and close sequence.

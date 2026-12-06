@@ -227,6 +227,8 @@ describe('readCollects', () => {
         OWNER_WBTC,
         VAULT_SOL,
         VAULT_WBTC,
+        fakeAddress(31), // tick array lower
+        fakeAddress(32), // tick array upper
       ],
       Uint8Array.from([...DECREASE_LIQUIDITY_DISCRIMINATOR, ...new Uint8Array(32)]),
       [

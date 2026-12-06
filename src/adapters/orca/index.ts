@@ -9,6 +9,7 @@ export { createRpcPort } from './rpc.js';
 export type { RawAccount, SolanaReadPort } from './port.js';
 export { FEE_TIER_INDEXES, readPools, whirlpoolAddressesForPair } from './read-pools.js';
 export { readCollects } from './read-collects.js';
+export { readPositionEvents } from './read-position-events.js';
 export { createRpcHistoryPort } from './history-rpc.js';
 export { MAX_SIGNATURES_PER_CALL } from './history-port.js';
 export type {
