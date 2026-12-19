@@ -1,0 +1,41 @@
+/**
+ * The fixed texts the page shows for an error (docs/design/web-ui.md,
+ * "Errors"). A message is never built from an error's own message, which can
+ * carry the RPC endpoint URL and its API key; unknown errors show their name.
+ * Errors are told apart by name, which survives a library copy bundled twice.
+ */
+
+import { SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, isSolanaError } from '@solana/kit';
+
+export const ENDPOINT_MESSAGE =
+  'The endpoint refused or did not answer. Try again, or use your own endpoint.';
+
+export function messageFor(error: unknown): { readonly message: string; readonly detail?: string } {
+  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) || error instanceof TypeError) {
+    // TypeError: what fetch throws when the request never got an answer.
+    return { message: ENDPOINT_MESSAGE };
+  }
+  const name = error instanceof Error ? error.name : '';
+  switch (name) {
+    case 'UnsupportedPositionError':
+      return { message: 'This position type is not supported yet.' };
+    case 'AmbiguousQuoteError':
+      return { message: 'A position is in a pair with no known quote token; not supported yet.' };
+    case 'UnsupportedHistoryError': {
+      const reason = (error as { reason?: unknown }).reason;
+      return {
+        message:
+          typeof reason === 'string' && reason !== ''
+            ? `${reason.charAt(0).toUpperCase()}${reason.slice(1)}; not supported yet.`
+            : 'This position’s history is not supported yet.',
+      };
+    }
+    case 'InvalidTransactionError':
+      return { message: 'The history could not be read completely, so no result is shown.' };
+    case 'EventMismatchError':
+    case 'InconsistentReadError':
+      return { message: 'The position changed while it was being read. Read again.' };
+    default:
+      return { message: 'Unexpected error.', detail: name === '' ? 'unknown' : name };
+  }
+}

@@ -25,7 +25,7 @@ document is the specification the implementation PRs are reviewed against.
 
 ## Page
 
-One page, no routing.
+One page, no routing, in system fonts: the page loads nothing from another host.
 
 1. **What this is.** Two sentences: the question it answers, that it is read-only
    and runs in the browser, and that the address leaves the tab only in requests to
@@ -137,7 +137,14 @@ between widths. A position in any other pool shows "This pool is not tracked".
 | `InvalidTransactionError`                | "The history could not be read completely, so no result is shown."             |
 | Any other error                          | "Unexpected error." and the error's name                                       |
 
-An error on one position fails that card only; the others still show.
+| `AmbiguousQuoteError` | "A position is in a pair with no known quote token; not supported yet." |
+| `EventMismatchError`, `InconsistentReadError` | "The position changed while it was being read. Read again." |
+
+An error while reading one position's history, or computing its result, fails
+that card only; the others still show. Finding the positions is one read for the
+whole address (`readPositions`), so an error there (an endpoint failure, a pool
+with a Token-2022 mint, an unknown quote token) fails the whole read and shows in
+place of the results.
 
 ## Security and privacy
 
@@ -167,10 +174,14 @@ An error on one position fails that card only; the others still show.
   leaves the hold baseline unchanged; with no events after the deposit and the price
   unmoved, the result equals the fees owed); one test per refusal. Coverage threshold
   for `src/report/**` at the level of `src/positions/**`.
-- `web/`: component tests with Vitest, jsdom and Testing Library, driving the page
-  through ports built on `tests/adapters/orca/synthetic-chain.ts`: a successful read,
-  each error row above, a position in a tracked and an untracked pool, and a check
-  that the address appears in neither the URL nor any storage after a read.
+- `web/`: component tests with Vitest, jsdom and Testing Library. The page takes
+  its reader as a prop, so tests drive it with synthetic readings and results
+  computed by `src/report/`, without a chain: a successful read, a failed position,
+  no positions, a failed read, progress and cancelling, each error row above, and a
+  check that the address appears in neither the URL, any storage nor the console
+  after a read. The reading itself is tested with injected readers. The adapters
+  keep their own tests on the synthetic chain; importing it from `web/` would load
+  the library's sources next to its build.
 - The deploy workflow builds and serves nothing until `pnpm check` passes.
 
 ## Hosting

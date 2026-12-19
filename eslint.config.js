@@ -124,7 +124,7 @@ const localPlugin = Object.freeze({
 const signingOnly = { patterns: signingImportPatterns };
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'coverage/**', 'node_modules/**'] },
+  { ignores: ['dist/**', 'coverage/**', 'node_modules/**', 'web/dist/**'] },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
@@ -168,6 +168,33 @@ export default tseslint.config(
     },
   },
   {
+    // The browser UI (ADR-0009) reaches the library only through its package
+    // exports, and imports nothing dynamically.
+    files: ['web/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...signingImportPatterns,
+            {
+              group: ['**/src/**', '**/tests/**'],
+              message:
+                'web/ imports the library through its package exports, never its sources (ADR-0009).',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ImportExpression',
+          message: 'No dynamic import() in web/src: the import-boundary rules cannot see it.',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.ts'],
     ignores: ['src/adapters/**', 'src/math/**'],
     plugins: { local: localPlugin },
@@ -187,13 +214,19 @@ export default tseslint.config(
     },
   },
   {
-    files: ['tests/**/*.ts'],
+    files: ['tests/**/*.ts', 'web/src/**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off',
     },
   },
   {
-    files: ['eslint.config.js', 'vitest.config.ts', 'commitlint.config.js', 'scripts/**/*.mjs'],
+    files: [
+      'eslint.config.js',
+      'vitest.config.ts',
+      'commitlint.config.js',
+      'scripts/**/*.mjs',
+      'web/vite.config.ts',
+    ],
     ...tseslint.configs.disableTypeChecked,
   },
   prettier,
