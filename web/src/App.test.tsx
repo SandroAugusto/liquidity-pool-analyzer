@@ -175,7 +175,10 @@ describe('App', () => {
       />,
     );
     await screen.findByText('Computed 19 Dec 2026, 06:00 UTC · snapshots 27 Nov – 19 Dec');
-    expect(screen.getByText(/Not measured, no active liquidity: 0.3% · pool…ol-z/)).toBeDefined();
+    expect(screen.getByText(/^Not measured:/).textContent).toBe(
+      'Not measured: 0.3% · pool…ol-z (no active liquidity), 1% · pool…ol-y (no reference prices), ' +
+        '2% · pool…ol-x (fewer than two snapshots), 0.01% · pool…ol-w (no active liquidity or no reference prices).',
+    );
     // Nobody's position yet: every pool detail is closed.
     expect(document.querySelector('details[open]')).toBeNull();
 

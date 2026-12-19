@@ -37,7 +37,7 @@ export function deposit(of: PositionReading, slot = 1n): PositionEvent {
 
 /**
  * A fee report tracking `pool-a` (ratio 2, as in tests/report/fee-report.test.ts)
- * and an unmeasured `pool-z`; positions in any other pool are not tracked.
+ * and four unmeasured pools, one per reason; positions in any other pool are not tracked.
  */
 export function feeReport(): FeeReport {
   return {
@@ -79,6 +79,27 @@ export function feeReport(): FeeReport {
         pool: 'pool-z',
         feeRate: 0.003,
         skipped: { noLiquidity: 2, noReference: 0 },
+        summary: null,
+        rates: [],
+      },
+      {
+        pool: 'pool-y',
+        feeRate: 0.01,
+        skipped: { noLiquidity: 0, noReference: 1 },
+        summary: null,
+        rates: [],
+      },
+      {
+        pool: 'pool-x',
+        feeRate: 0.02,
+        skipped: { noLiquidity: 0, noReference: 0 },
+        summary: null,
+        rates: [],
+      },
+      {
+        pool: 'pool-w',
+        feeRate: 0.0001,
+        skipped: { noLiquidity: 1, noReference: 1 },
         summary: null,
         rates: [],
       },

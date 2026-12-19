@@ -88,8 +88,11 @@ function Report({
       </div>
       {unmeasured.length === 0 ? null : (
         <p className="muted small">
-          Not measured, no active liquidity:{' '}
-          {unmeasured.map((p) => `${feeRate(p.feeRate)} · ${shortAddress(p.pool)}`).join(', ')}.
+          Not measured:{' '}
+          {unmeasured
+            .map((p) => `${feeRate(p.feeRate)} · ${shortAddress(p.pool)} (${unmeasuredReason(p)})`)
+            .join(', ')}
+          .
         </p>
       )}
       {measured.map((p) => (
@@ -169,4 +172,19 @@ function PoolDetail({
       </div>
     </details>
   );
+}
+
+/** Why a pool has no summary, from its skipped-interval counts. */
+function unmeasuredReason(pool: FeeReportPool): string {
+  const { noLiquidity, noReference } = pool.skipped;
+  if (noLiquidity > 0 && noReference > 0) {
+    return 'no active liquidity or no reference prices';
+  }
+  if (noLiquidity > 0) {
+    return 'no active liquidity';
+  }
+  if (noReference > 0) {
+    return 'no reference prices';
+  }
+  return 'fewer than two snapshots';
 }
