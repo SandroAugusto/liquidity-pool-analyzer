@@ -38,7 +38,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm web:check",
+    "check": "pnpm typecheck && pnpm build && pnpm lint && pnpm format:check && pnpm test && pnpm web:check",
     "positions": "pnpm -s build && node dist/cli/positions.js",
     "record-fixture": "pnpm -s build && node dist/cli/record-fixture.js",
     "exit-time-study": "pnpm -s build && node dist/cli/exit-time-study.js",

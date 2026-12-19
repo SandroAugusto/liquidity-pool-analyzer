@@ -31,10 +31,11 @@ jobs:
 
       - run: node scripts/check-no-fixtures.mjs tree
       - run: pnpm typecheck
+      # web/ imports the library's built types (dist/), which lint reads.
+      - run: pnpm build
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test:coverage
-      - run: pnpm build
       - run: pnpm web:check
 
       - name: Upload coverage
