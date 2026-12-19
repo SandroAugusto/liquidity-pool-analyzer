@@ -1,0 +1,69 @@
+import { SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, SolanaError } from '@solana/kit';
+import { describe, expect, it } from 'vitest';
+
+import {
+  AmbiguousQuoteError,
+  InconsistentReadError,
+  InvalidTransactionError,
+  UnsupportedPositionError,
+} from 'liquidity-pool-analyzer/positions';
+import { EventMismatchError, UnsupportedHistoryError } from 'liquidity-pool-analyzer/report';
+
+import { ENDPOINT_MESSAGE, messageFor } from './errors';
+
+// Fictitious credential: nothing here exists.
+const SECRET_URL = 'https://rpc.example.invalid/?api-key=tok3n-0000-fake';
+
+describe('messageFor', () => {
+  it('reports an HTTP error or no answer from the endpoint', () => {
+    const http = new SolanaError(SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, {
+      headers: new Headers(),
+      message: `Too Many Requests from ${SECRET_URL}`,
+      statusCode: 429,
+    });
+    expect(messageFor(http)).toEqual({ message: ENDPOINT_MESSAGE });
+    expect(messageFor(new TypeError(`fetch failed: ${SECRET_URL}`))).toEqual({
+      message: ENDPOINT_MESSAGE,
+    });
+  });
+
+  it.each([
+    [
+      new UnsupportedPositionError('p', 'pool has a Token-2022 mint'),
+      'This position type is not supported yet.',
+    ],
+    [
+      new AmbiguousQuoteError('a', 'b'),
+      'A position is in a pair with no known quote token; not supported yet.',
+    ],
+    [
+      new UnsupportedHistoryError('p', 'liquidity was withdrawn'),
+      'Liquidity was withdrawn; not supported yet.',
+    ],
+    [
+      new InvalidTransactionError('s', 'not returned by the RPC'),
+      'The history could not be read completely, so no result is shown.',
+    ],
+    [
+      new EventMismatchError('p', 'events are not oldest first'),
+      'The position changed while it was being read. Read again.',
+    ],
+    [
+      new InconsistentReadError('p', 3),
+      'The position changed while it was being read. Read again.',
+    ],
+  ])('maps %s to a fixed text', (error, message) => {
+    expect(messageFor(error)).toEqual({ message });
+  });
+
+  it('shows only the name of an unknown error, never its message', () => {
+    const error = new RangeError(`bad value from ${SECRET_URL}`);
+    const shown = messageFor(error);
+    expect(shown).toEqual({ message: 'Unexpected error.', detail: 'RangeError' });
+    expect(JSON.stringify(shown)).not.toContain('tok3n');
+  });
+
+  it('handles a thrown value that is not an Error', () => {
+    expect(messageFor(SECRET_URL)).toEqual({ message: 'Unexpected error.', detail: 'unknown' });
+  });
+});

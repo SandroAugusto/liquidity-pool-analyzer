@@ -53,6 +53,7 @@ const CONSUMER = 'src/cli/example.ts';
 const SRC_ROOT_FILE = 'src/example.ts';
 const ADAPTER = 'src/adapters/orca/example.ts';
 const TEST = 'tests/example.test.ts';
+const WEB = 'web/src/example.ts';
 
 describe('src/math is pure', () => {
   it.each([
@@ -119,7 +120,7 @@ describe('signing and transaction-construction APIs are banned everywhere', () =
     'wallet.signTransaction(tx);',
   ];
 
-  for (const path of [MATH, CONSUMER, ADAPTER, TEST]) {
+  for (const path of [MATH, CONSUMER, ADAPTER, TEST, WEB]) {
     it.each(banned)(`rejects in ${path}: %s`, async (code) => {
       expect(await boundaryErrors(path, code)).not.toEqual([]);
     });
@@ -185,6 +186,25 @@ describe('against the installed @orca-so/whirlpools-client exports', () => {
       }
     }
     expect(banned).toEqual([]);
+  });
+});
+
+describe('web/ reaches the library only through its package exports', () => {
+  it.each([
+    "import { readPositions } from 'liquidity-pool-analyzer/orca';",
+    "import { resultAgainstHold } from 'liquidity-pool-analyzer/report';",
+    "import { isAddress } from '@solana/kit';",
+    "import { describeError } from './errors';",
+  ])('allows %s', async (code) => {
+    expect(await boundaryErrors(WEB, code)).toEqual([]);
+  });
+
+  it.each([
+    "import { readPositions } from '../../src/adapters/orca/index.js';",
+    "import { MINT } from '../../tests/adapters/orca/synthetic-chain.js';",
+    "const m = await import('liquidity-pool-analyzer/orca');",
+  ])('rejects %s', async (code) => {
+    expect(await boundaryErrors(WEB, code)).not.toEqual([]);
   });
 });
 

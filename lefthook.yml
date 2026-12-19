@@ -13,11 +13,12 @@ pre-commit:
     no-fixtures:
       run: node scripts/check-no-fixtures.mjs staged
     format:
-      glob: '*.{ts,js,json,md,yml,yaml}'
+      glob: '*.{ts,tsx,js,json,md,yml,yaml,css,html}'
       run: pnpm exec prettier --check {staged_files}
     lint:
-      glob: '*.{ts,js}'
-      run: pnpm exec eslint {staged_files}
+      glob: '*.{ts,tsx,js}'
+      # web/ reads the library's built types; build first so they are current.
+      run: pnpm -s build && pnpm exec eslint {staged_files}
     typecheck:
       glob: '*.ts'
       run: pnpm typecheck

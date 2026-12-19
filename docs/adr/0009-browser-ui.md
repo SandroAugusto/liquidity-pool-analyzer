@@ -95,9 +95,14 @@ branch, and no third-party app gets read access to the repository.
 - The public endpoint rate-limits: history needs one `getTransaction` per
   transaction that touched a position. The UI shows progress and fails explicitly;
   it never shows a figure computed from a partial history.
-- New development dependencies: `vite`, `@vitejs/plugin-react`, `react`,
-  `react-dom`, `@types/react`, `@types/react-dom`, `@testing-library/react`,
-  `jsdom`. Each is pinned in `pnpm-lock.yaml`. CI keeps installing with
+- New dependencies of `web/`: `react`, `react-dom` and `@solana/kit` (the same
+  version as the library, for address validation and its error codes); for
+  development `vite` (7, the version Vitest already uses), `@vitejs/plugin-react`
+  (5, the last major that supports Vite 7), `vite-plugin-wasm`, `@types/react`,
+  `@types/react-dom`, `@testing-library/react`, `@testing-library/dom` and
+  `jsdom`. `vite-plugin-wasm` is needed because the browser build of
+  `@orca-so/whirlpools-core` imports its WebAssembly as an ES module, which Vite
+  does not load on its own. Each is pinned in `pnpm-lock.yaml`. CI keeps installing with
   `--ignore-scripts`; if the build needs an install script, that is an amendment to
   this ADR, not a silent change to `pnpm.onlyBuiltDependencies`.
 - A new workflow and one new secret, `CLOUDFLARE_API_TOKEN`, scoped to Cloudflare

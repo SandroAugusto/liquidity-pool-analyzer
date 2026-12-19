@@ -38,7 +38,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
+    "check": "pnpm typecheck && pnpm build && pnpm lint && pnpm format:check && pnpm test && pnpm web:check",
     "positions": "pnpm -s build && node dist/cli/positions.js",
     "record-fixture": "pnpm -s build && node dist/cli/record-fixture.js",
     "exit-time-study": "pnpm -s build && node dist/cli/exit-time-study.js",
@@ -47,7 +47,8 @@
     "fee-snapshot": "pnpm -s build && node dist/cli/fee-snapshot.js",
     "proxy-basis": "pnpm -s build && node dist/cli/proxy-basis.js",
     "fee-volatility": "pnpm -s build && node dist/cli/fee-volatility.js",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "web:check": "pnpm --filter web typecheck && pnpm --filter web test && pnpm --filter web build"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

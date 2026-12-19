@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { UnsupportedHistoryError, resultAgainstHold } from 'liquidity-pool-analyzer/report';
+
+import { App } from './App';
+import { ENDPOINT_MESSAGE } from './errors';
+import { deposit, reading } from './fixtures';
+import type { PositionOutcome, readWallet } from './reader';
+
+// A valid address (the system program); no wallet is involved.
+const ADDRESS = '11111111111111111111111111111111';
+
+type Read = typeof readWallet;
+
+function fill(address: string, rpc?: string): void {
+  fireEvent.change(screen.getByLabelText('Solana address'), { target: { value: address } });
+  if (rpc !== undefined) {
+    fireEvent.change(screen.getByLabelText('RPC endpoint'), { target: { value: rpc } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+}
+
+function computed(position: string): PositionOutcome {
+  const r = reading(position);
+  return { reading: r, result: resultAgainstHold(r, [deposit(r)]) };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('App', () => {
+  it('refuses an invalid address without reading', () => {
+    const read = vi.fn<Read>();
+    render(<App read={read} />);
+    fill('not-an-address');
+    expect(screen.getByText('Not a Solana address.')).toBeDefined();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('refuses an endpoint that is not https', () => {
+    const read = vi.fn<Read>();
+    render(<App read={read} />);
+    fill(ADDRESS, 'http://rpc.example.invalid');
+    expect(screen.getByText('The endpoint must be an https:// address.')).toBeDefined();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('shows a card per position, with failed positions on their own', async () => {
+    const failed: PositionOutcome = {
+      reading: reading('b'),
+      error: new UnsupportedHistoryError('b', 'liquidity was withdrawn'),
+    };
+    const read = vi.fn<Read>(() => Promise.resolve([computed('a'), failed]));
+    render(<App read={read} />);
+    fill(ADDRESS);
+
+    await screen.findByText('2 open positions');
+    // −8 SOL on a 1000 SOL hold (fixtures: 990 + 2 − 1000): −0.80%.
+    expect(screen.getByText('\u22128.00 SOL')).toBeDefined();
+    expect(screen.getByText('\u22120.80% of the hold value')).toBeDefined();
+    expect(screen.getByText('Liquidity was withdrawn; not supported yet.')).toBeDefined();
+    expect(screen.getByText(/1 history event$/)).toBeDefined();
+    expect(read).toHaveBeenCalledWith(
+      ADDRESS,
+      'https://api.mainnet-beta.solana.com',
+      expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
+    );
+  });
+
+  it('labels a price above the range after the upper bound', async () => {
+    const above = reading('a', 1180);
+    render(
+      <App
+        read={() =>
+          Promise.resolve([{ reading: above, result: resultAgainstHold(above, [deposit(above)]) }])
+        }
+      />,
+    );
+    fill(ADDRESS);
+    await screen.findByText('1 open position');
+    const labels = [...document.querySelectorAll('.range-labels span')].map((el) => el.textContent);
+    expect(labels).toEqual([
+      '900.00 · \u221223.73%',
+      '\u22126.78% · 1,100.00',
+      '1,180.00 SOL per WBTC',
+    ]);
+  });
+
+  it('says so when the address has no open position', async () => {
+    render(<App read={() => Promise.resolve([])} />);
+    fill(ADDRESS);
+    await screen.findByText('No open Orca positions found for this address.');
+  });
+
+  it('shows a fixed message when the read fails', async () => {
+    render(<App read={() => Promise.reject(new TypeError('fetch failed'))} />);
+    fill(ADDRESS);
+    expect((await screen.findByRole('alert')).textContent).toContain(ENDPOINT_MESSAGE);
+  });
+
+  it('shows progress, and nothing once cancelled', async () => {
+    let finish: (outcomes: readonly PositionOutcome[]) => void = () => undefined;
+    const read: Read = (_wallet, _rpc, options) => {
+      options?.onProgress?.({
+        stage: 'history',
+        positions: 3,
+        current: 2,
+        transactionsRead: 31,
+        transactionsListed: 50,
+      });
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    };
+    render(<App read={read} />);
+    fill(ADDRESS);
+    await screen.findByText('Reading history of position 2 of 3');
+    expect(screen.getByText('31 of 50 transactions')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    finish([computed('a')]);
+    await waitFor(() => {
+      expect(screen.queryByText('Reading history of position 2 of 3')).toBeNull();
+    });
+    expect(screen.queryByText('1 open position')).toBeNull();
+  });
+
+  it('keeps the address out of the URL, storage and console', async () => {
+    const before = window.location.href;
+    const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
+      vi.spyOn(console, method).mockImplementation(() => undefined),
+    );
+    render(<App read={() => Promise.resolve([computed('a')])} />);
+    fill(ADDRESS);
+    await screen.findByText('1 open position');
+
+    expect(window.location.href).toBe(before);
+    expect(window.location.href).not.toContain(ADDRESS);
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    for (const spy of logged) {
+      expect(JSON.stringify(spy.mock.calls)).not.toContain(ADDRESS);
+    }
+  });
+});
