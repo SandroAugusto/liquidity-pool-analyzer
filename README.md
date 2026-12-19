@@ -35,6 +35,27 @@ Persistence, alerts and the rule engine are not yet started.
 See [`JOURNAL.md`](./JOURNAL.md) for the running log and
 [`docs/adr`](./docs/adr) for design decisions.
 
+## Browser UI
+
+[lp.sandroaugusto.dev](https://lp.sandroaugusto.dev) compares each open Orca
+position of a Solana address with holding the tokens it was funded with, and shows
+whether the public WBTC/SOL pools' fees paid for their divergence
+([ADR-0009](./docs/adr/0009-browser-ui.md)). It is read-only and runs in the
+browser: the address goes only to the RPC endpoint the visitor chooses.
+
+The hosted copy is served by the repository owner on every visit, so using it means
+trusting that copy. To avoid that, run a commit you have read:
+
+```sh
+pnpm install
+pnpm build
+pnpm --filter web dev
+```
+
+Locally the fee report is absent unless generated with `pnpm fee-report` into
+`web/public/fee-report.json`. The site is deployed by
+[`.github/workflows/web.yml`](./.github/workflows/web.yml) to Cloudflare Pages.
+
 ## What this is not
 
 - Not a trading bot. Nothing here signs transactions.

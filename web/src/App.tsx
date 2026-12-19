@@ -196,7 +196,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
       <footer className="footer">
         <p>
           This page is served by its publisher on every visit. To avoid trusting the hosted copy,
-          run a tagged release locally: <span className="num">pnpm --filter web dev</span>.
+          run a commit you have read locally: <span className="num">pnpm --filter web dev</span>.
         </p>
         <p>
           Values are in the pool’s own price ratio, not in USD. Not financial advice.{' '}

@@ -168,11 +168,16 @@ place of the results.
 
   ```
   /*
-    Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src https:; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+    Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src https:; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
     Referrer-Policy: no-referrer
     X-Content-Type-Options: nosniff
     Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), clipboard-read=()
   ```
+
+  `'wasm-unsafe-eval'` lets the page compile the Orca core's WebAssembly; without it
+  Chrome refuses `WebAssembly.instantiateStreaming` and the page stays blank. It
+  allows WebAssembly only, not `eval` of JavaScript. React's inline `style` values
+  are set through the CSSOM, which `style-src 'self'` does not block.
 
 - Error messages are the fixed texts in "Errors". The "any other error" row shows the
   error's `name`, never its `message`, which can contain the endpoint URL.
@@ -202,13 +207,13 @@ place of the results.
 - Cloudflare Pages project `lp`, Direct Upload. Custom domain `lp.sandroaugusto.dev`,
   added under the project's Custom domains; Cloudflare creates the DNS record.
 - Workflow `.github/workflows/web.yml`: on push to `main`, on a daily schedule (the
-  fee report goes stale) and on manual dispatch.
+  fee report goes stale) and on manual dispatch; only `main` deploys.
   - Build job (read-only, no secret): install with `--frozen-lockfile
 --ignore-scripts`, `pnpm check`, build the library, generate the fee report,
     build `web/`, upload the output as an artifact.
-  - Deploy job: downloads the artifact and runs `wrangler pages deploy` with
-    `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit, this account only). It checks out
-    and runs nothing from the repository.
+  - Deploy job: downloads the artifact and runs a pinned `wrangler pages deploy`
+    with `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit, this account only) and
+    `CLOUDFLARE_ACCOUNT_ID`. It checks out and runs nothing from the repository.
 - Actions pinned by commit SHA.
 - Cost on the Free plan: requests to static assets are free and unlimited; the
   site uses no Pages Functions, which would count against the Workers request
@@ -216,14 +221,16 @@ place of the results.
   month the Free plan allows. A visit runs nothing in GitHub Actions and uses no
   secret: the visitor's browser reads the static files and calls the RPC endpoint
   itself.
-- After the first deploy, the response headers of `https://lp.sandroaugusto.dev/`
-  are checked against `_headers` (the Cloudflare documentation does not say
-  explicitly that Direct Upload applies the file).
+- After every deploy, the workflow checks the response headers of
+  `https://lp.sandroaugusto.dev/` against `_headers` and that `fee-report.json` is
+  served (the Cloudflare documentation does not say explicitly that Direct Upload
+  applies the file).
 
 ## Running locally
 
-`pnpm install`, then `pnpm --filter web dev`. The README documents checking out a
-tagged release first, for anyone who prefers not to trust the hosted copy.
+`pnpm install`, `pnpm build`, then `pnpm --filter web dev`. The README documents
+running a commit one has read, for anyone who prefers not to trust the hosted copy;
+there are no tagged releases yet.
 
 ## Implementation plan
 
