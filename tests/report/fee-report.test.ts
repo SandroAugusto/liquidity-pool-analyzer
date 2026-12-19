@@ -159,6 +159,38 @@ describe('parseFeeReport', () => {
     ],
     ['rates that are not objects', (p) => (p.rates = [1, 2]), /rates\[0\] is not an object/],
     ['a summary that is not an object', (p) => (p.summary = 'none'), /summary is not an object/],
+    [
+      'a negative variance',
+      (p) => ((p.summary as Record<string, unknown>).variancePerDay = -0.0008),
+      /variancePerDay is not above 0/,
+    ],
+    [
+      'a zero variance',
+      (p) => ((p.summary as Record<string, unknown>).variancePerDay = 0),
+      /variancePerDay is not above 0/,
+    ],
+    ['no days', (p) => ((p.summary as Record<string, unknown>).days = 0), /days is not above 0/],
+    [
+      'a negative ratio',
+      (p) => ((p.summary as Record<string, unknown>).feeToLvr = -1),
+      /feeToLvr is not at least 0/,
+    ],
+    [
+      'a summary of no interval',
+      (p) => ((p.summary as Record<string, unknown>).intervals = 0),
+      /intervals is 0/,
+    ],
+    ['a negative fee rate', (p) => (p.feeRate = -0.0005), /feeRate is not at least 0/],
+    ['a fee rate as a percentage', (p) => (p.feeRate = 5), /feeRate is not a fraction below 1/],
+    [
+      'a negative LVR',
+      (p) =>
+        ((p.rates as Record<string, unknown>[])[0] = {
+          ...(p.rates as Record<string, unknown>[])[0],
+          lvrPerDay: -0.001,
+        }),
+      /lvrPerDay is not at least 0/,
+    ],
     ['rates without a summary', (p) => (p.summary = null), /rates has 2 entries, not 0/],
   ];
   for (const [name, change, message] of poolRefusals) {

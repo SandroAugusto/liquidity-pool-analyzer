@@ -112,6 +112,16 @@ function num(value: unknown, path: string): number {
   return value;
 }
 
+function atLeast(value: unknown, path: string, min: number, strict: boolean): number {
+  const n = num(value, path);
+  if (strict ? !(n > min) : !(n >= min)) {
+    throw new InvalidFeeReportError(
+      `${path} is not ${strict ? 'above' : 'at least'} ${String(min)}`,
+    );
+  }
+  return n;
+}
+
 function count(value: unknown, path: string): number {
   const n = num(value, path);
   if (!Number.isInteger(n) || n < 0) {
@@ -140,12 +150,19 @@ function parseSummary(value: unknown, path: string): FeeVolatilitySummary | null
     return null;
   }
   const o = obj(value, path);
-  const f = (key: string): number => num(field(o, key, path), `${path}.${key}`);
+  // Domains as `summarize` produces them: a summary exists only with intervals and a
+  // positive variance, and no figure below is negative.
+  const f = (key: string, strict = false): number =>
+    atLeast(field(o, key, path), `${path}.${key}`, 0, strict);
+  const intervals = count(field(o, 'intervals', path), `${path}.intervals`);
+  if (intervals === 0) {
+    throw new InvalidFeeReportError(`${path}.intervals is 0`);
+  }
   return {
-    intervals: count(field(o, 'intervals', path), `${path}.intervals`),
-    days: f('days'),
+    intervals,
+    days: f('days', true),
     feeFactorPerDay: f('feeFactorPerDay'),
-    variancePerDay: f('variancePerDay'),
+    variancePerDay: f('variancePerDay', true),
     feeToLvr: f('feeToLvr'),
     medianIntervalFeeToLvr: f('medianIntervalFeeToLvr'),
   };
@@ -154,16 +171,26 @@ function parseSummary(value: unknown, path: string): FeeVolatilitySummary | null
 function parseRates(value: unknown, path: string, width: number): InRangeRates {
   const o = obj(value, path);
   const f = (key: string): number => num(field(o, key, path), `${path}.${key}`);
+  const nonNegative = (key: string): number =>
+    atLeast(field(o, key, path), `${path}.${key}`, 0, false);
   const rates = {
     logHalfWidth: f('logHalfWidth'),
-    feeReturnPerDay: f('feeReturnPerDay'),
-    lvrPerDay: f('lvrPerDay'),
+    feeReturnPerDay: nonNegative('feeReturnPerDay'),
+    lvrPerDay: nonNegative('lvrPerDay'),
     netPerDay: f('netPerDay'),
   };
   if (rates.logHalfWidth !== width) {
     throw new InvalidFeeReportError(`${path}.logHalfWidth does not match widths`);
   }
   return rates;
+}
+
+function feeRateOf(value: unknown, path: string): number {
+  const rate = atLeast(value, path, 0, false);
+  if (rate >= 1) {
+    throw new InvalidFeeReportError(`${path} is not a fraction below 1`);
+  }
+  return rate;
 }
 
 function parsePool(value: unknown, path: string, widths: readonly number[]): FeeReportPool {
@@ -179,7 +206,7 @@ function parsePool(value: unknown, path: string, widths: readonly number[]): Fee
   }
   return {
     pool: str(field(o, 'pool', path), `${path}.pool`),
-    feeRate: num(field(o, 'feeRate', path), `${path}.feeRate`),
+    feeRate: feeRateOf(field(o, 'feeRate', path), `${path}.feeRate`),
     skipped: {
       noLiquidity: count(
         field(skipped, 'noLiquidity', `${path}.skipped`),
