@@ -4,6 +4,24 @@
   "description": "Decision-support tooling for concentrated-liquidity positions: value vs. hold, divergence loss, volatility-aware range sizing and rebalance signals.",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./orca": {
+      "types": "./dist/adapters/orca/index.d.ts",
+      "default": "./dist/adapters/orca/index.js"
+    },
+    "./positions": {
+      "types": "./dist/positions/index.d.ts",
+      "default": "./dist/positions/index.js"
+    },
+    "./report": {
+      "types": "./dist/report/index.d.ts",
+      "default": "./dist/report/index.js"
+    }
+  },
   "license": "MIT",
   "engines": {
     "node": ">=22",

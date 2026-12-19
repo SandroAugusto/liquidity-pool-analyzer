@@ -679,3 +679,27 @@ position account's transaction history.
 - `tests/adapters/orca/read-position-events.test.ts`: reading increases in the
   vault-to-owner direction fails three tests, including the full open, collect,
   reinvest and close sequence.
+
+## 2026-12-19 — Result against hold (ADR-0009)
+
+The accounting that turns a position reading and its history into a result against
+holding moved into `src/report/`, as the browser UI requires.
+
+### Wrong expectations
+
+- **"An unmoved position nets to its fees owed within a fixed tolerance."** The
+  property test first compared with an absolute tolerance. With a hold worth
+  about 10⁹ in quote units, `position + owed − hold` cancels two large values and
+  loses about 10⁻⁶ in absolute terms, which failed the check while being exact to
+  the precision of a double. Properties now compare relative to the largest value
+  involved.
+- **"Adding a token back and subtracting what was reinvested is the same as adding
+  the new capital."** `(hold + a) − reinvested` and `hold + (a − reinvested)` differ
+  in the last bit; only the second leaves the baseline exactly unchanged when
+  everything collected is put back, so the accounting uses it.
+
+### Proof the tests have teeth
+
+- `tests/report/result-against-hold.test.ts`: adding every token put back to the
+  hold baseline, reinvested fees included, fails the reinvestment example and the
+  "everything put back" property.
