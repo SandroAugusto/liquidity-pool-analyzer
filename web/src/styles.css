@@ -423,3 +423,125 @@ progress {
     width: 100%;
   }
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fees {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fees-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.fees-head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.fees p {
+  margin: 0;
+}
+
+.fees-lead {
+  max-width: 760px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+}
+
+.table tr:last-child th,
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table thead th {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--ground);
+}
+
+.table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.chip-yours {
+  margin-left: 8px;
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.pool {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 20px;
+}
+
+.pool summary {
+  cursor: pointer;
+}
+
+.pool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pool-body strong {
+  font-weight: 600;
+}
+
+.provenance-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 14px;
+}
+
+.provenance-row .provenance {
+  border-top: 0;
+  padding-top: 0;
+}

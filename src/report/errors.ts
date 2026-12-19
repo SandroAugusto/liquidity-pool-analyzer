@@ -23,3 +23,11 @@ export class EventMismatchError extends Error {
     this.name = 'EventMismatchError';
   }
 }
+
+/** A fee report that does not have the shape `parseFeeReport` accepts. */
+export class InvalidFeeReportError extends Error {
+  constructor(readonly reason: string) {
+    super(`Invalid fee report: ${reason}`);
+    this.name = 'InvalidFeeReportError';
+  }
+}

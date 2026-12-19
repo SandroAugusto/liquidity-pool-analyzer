@@ -3,10 +3,17 @@ import type { JSX } from 'react';
 import { distanceToBounds } from 'liquidity-pool-analyzer';
 
 import { messageFor } from './errors';
+import { poolAnchor } from './feeReport';
 import { amount, feeRate, signedAmount, signedPercent, slot, symbol } from './format';
 import type { PositionOutcome } from './reader';
 
-export function PositionCard({ outcome }: { readonly outcome: PositionOutcome }): JSX.Element {
+export interface PositionCardProps {
+  readonly outcome: PositionOutcome;
+  /** Whether the fee report tracks this pool; `null` while it is not available. */
+  readonly tracked: boolean | null;
+}
+
+export function PositionCard({ outcome, tracked }: PositionCardProps): JSX.Element {
   const { reading } = outcome;
   const base = symbol(reading.pair.base);
   const quote = symbol(reading.pair.quote);
@@ -127,10 +134,18 @@ export function PositionCard({ outcome }: { readonly outcome: PositionOutcome })
           </dd>
         </div>
       </dl>
-      <p className="provenance num muted small">
-        Slot {slot(result.slot)} · {result.eventCount}{' '}
-        {result.eventCount === 1 ? 'history event' : 'history events'}
-      </p>
+      <div className="provenance-row muted small">
+        <p className="provenance num">
+          Slot {slot(result.slot)} · {result.eventCount}{' '}
+          {result.eventCount === 1 ? 'history event' : 'history events'}
+        </p>
+        {tracked === true ? (
+          <a href={`#${poolAnchor(reading.source.pool)}`}>Pool fees against divergence</a>
+        ) : null}
+        {tracked === false ? (
+          <span>This pool is not tracked for fees against divergence</span>
+        ) : null}
+      </div>
     </article>
   );
 }

@@ -61,3 +61,52 @@ export function slot(value: bigint): string {
 function withMinus(text: string): string {
   return text.startsWith('-') ? `${MINUS}${text.slice(1)}` : text;
 }
+
+/** A daily rate as a percentage with 3 decimals: 0.0041 → 0.410%. */
+export function ratePercent(fraction: number): string {
+  return `${withMinus(
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(
+      fraction * 100,
+    ),
+  )}%`;
+}
+
+/** A ratio or a log half-width: 2 or more decimals, as asked. */
+export function fixed(value: number, digits: number): string {
+  return withMinus(
+    new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value),
+  );
+}
+
+/** A shortened address: B5Ew…4PQA. */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
+/** An ISO time in UTC: 19 Dec 2026, 06:00 UTC. */
+export function utcTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  }).formatToParts(new Date(iso));
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} UTC`;
+}
+
+/** An ISO time as a UTC day: 27 Nov. */
+export function utcDay(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
+}

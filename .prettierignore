@@ -3,3 +3,4 @@ coverage
 node_modules
 pnpm-lock.yaml
 web/dist
+web/public/fee-report.json

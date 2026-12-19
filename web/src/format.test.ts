@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { amount, feeRate, signedAmount, signedPercent, slot, symbol } from './format';
+import {
+  amount,
+  feeRate,
+  fixed,
+  ratePercent,
+  shortAddress,
+  signedAmount,
+  signedPercent,
+  slot,
+  symbol,
+  utcDay,
+  utcTime,
+} from './format';
 
 describe('format', () => {
   it('rounds amounts by size', () => {
@@ -34,5 +46,15 @@ describe('format', () => {
 
   it('groups slot digits', () => {
     expect(slot(312400118n)).toBe('312,400,118');
+  });
+
+  it('formats the fee report figures', () => {
+    expect(ratePercent(0.0041008)).toBe('0.410%');
+    expect(ratePercent(-0.000512)).toBe('\u22120.051%');
+    expect(fixed(1.3849, 2)).toBe('1.38');
+    expect(fixed(0.100335, 3)).toBe('0.100');
+    expect(shortAddress('B5EwJVDuAauzUEEdwvbuXzbFFgEYnUqqS37TUM1c4PQA')).toBe('B5Ew…4PQA');
+    expect(utcTime('2026-12-19T06:05:00.000Z')).toBe('19 Dec 2026, 06:05 UTC');
+    expect(utcDay('2026-11-27T23:59:00.000Z')).toBe('27 Nov');
   });
 });
