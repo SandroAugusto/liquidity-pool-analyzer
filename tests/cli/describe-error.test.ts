@@ -29,6 +29,16 @@ describe('describeError', () => {
     expect(text).not.toContain(TOKEN);
   });
 
+  it('redacts a path whatever characters it holds', () => {
+    for (const message of [
+      `cannot reach https://rpc.example.invalid/'${TOKEN}`,
+      `at "https://rpc.example.invalid/v2/${TOKEN}" refused`,
+      `see (https://rpc.example.invalid/x?api-key=${TOKEN})`,
+    ]) {
+      expect(describeError(new Error(message), {})).not.toContain(TOKEN);
+    }
+  });
+
   it('describes a value that is not an Error', () => {
     expect(describeError(`refused by ${PATH_URL}`, {})).toBe(
       'refused by https://rpc.example.invalid/…',

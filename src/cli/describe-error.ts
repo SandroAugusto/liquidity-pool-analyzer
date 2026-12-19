@@ -7,7 +7,12 @@
  * keeps only its origin.
  */
 
-const URL_PATTERN = /\bhttps?:\/\/[^\s'"<>`]+/g;
+/**
+ * A URL runs to the next whitespace. Quotes, apostrophes and brackets are valid
+ * in a path, so stopping at them would leave the rest of a token in the text;
+ * a closing quote after a URL is redacted with it instead.
+ */
+const URL_PATTERN = /\bhttps?:\/\/\S+/g;
 
 /**
  * `name: message` for an `Error`, `String(value)` for anything else, with URLs
