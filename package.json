@@ -32,11 +32,11 @@
     "prepare": "lefthook install"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.39.0",
     "@types/node": "^22.19.0",
-    "@vitest/coverage-v8": "^3.2.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.8",
     "fast-check": "^4.10.2",
@@ -44,11 +44,19 @@
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.0",
-    "vitest": "^3.2.4"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@orca-so/whirlpools-client": "7.0.0",
     "@orca-so/whirlpools-core": "3.1.0",
     "@solana/kit": "5.5.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "ws@8": "^8.23.0",
+      "cross-spawn@7": "^7.1.1",
+      "semver@7": "^7.8.6"
+    }
   }
 }
