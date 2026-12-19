@@ -16,6 +16,7 @@ import type { SolanaReadPort } from '../adapters/orca/index.js';
 import { distanceToBounds } from '../math/index.js';
 import { AmbiguousQuoteError } from '../positions/index.js';
 import type { PositionReading, TokenInfo } from '../positions/index.js';
+import { describeError } from './describe-error.js';
 
 export const DEFAULT_RPC_URL = 'https://api.mainnet-beta.solana.com';
 
@@ -125,7 +126,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
       process.exitCode = code;
     },
     (error: unknown) => {
-      process.stderr.write(`${String(error)}\n`);
+      process.stderr.write(`${describeError(error, process.env)}\n`);
       process.exitCode = 1;
     },
   );

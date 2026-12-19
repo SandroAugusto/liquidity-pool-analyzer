@@ -20,6 +20,7 @@ import { createRpcPort, readPools, whirlpoolAddressesForPair } from '../adapters
 import type { SolanaReadPort } from '../adapters/orca/index.js';
 import { formatSnapshotLine } from '../research/fee-snapshots.js';
 import { DEFAULT_RPC_URL } from './positions.js';
+import { describeError } from './describe-error.js';
 
 /** Public mints of the pair studied. Not secrets. */
 export const PAIR = {
@@ -80,7 +81,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
       process.exitCode = code;
     },
     (error: unknown) => {
-      process.stderr.write(`${String(error)}\n`);
+      process.stderr.write(`${describeError(error, process.env)}\n`);
       process.exitCode = 1;
     },
   );

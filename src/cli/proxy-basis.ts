@@ -32,6 +32,7 @@ import type { BasisSummary, ReferencePair } from '../research/proxy-basis.js';
 import { closes, processDeps } from './exit-time-study.js';
 import type { StudyDeps } from './exit-time-study.js';
 import { PAIR } from './fee-snapshot.js';
+import { describeError } from './describe-error.js';
 
 const USAGE = 'usage: pnpm proxy-basis <snapshots.jsonl> [more.jsonl …]';
 const STEP_SECONDS = 60;
@@ -126,7 +127,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
       process.exitCode = code;
     },
     (error: unknown) => {
-      process.stderr.write(`${String(error)}\n`);
+      process.stderr.write(`${describeError(error, process.env)}\n`);
       process.exitCode = 1;
     },
   );
