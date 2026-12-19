@@ -69,7 +69,8 @@ plainly that the address is sent to the RPC endpoint the user chose, and to no o
 else.
 
 **Security headers set by the host**, from a `_headers` file in the build output:
-a Content Security Policy that limits scripts to the same origin, network requests to
+a Content Security Policy that limits scripts to the same origin (plus
+`'wasm-unsafe-eval'`, which the Orca core's WebAssembly needs), network requests to
 HTTPS and framing to none, plus `Referrer-Policy: no-referrer`,
 `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off every
 browser feature the page does not use.

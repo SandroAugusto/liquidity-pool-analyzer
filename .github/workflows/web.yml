@@ -1,0 +1,120 @@
+# Builds the browser UI (ADR-0009) with a fresh fee report and deploys it to the
+# Cloudflare Pages project `lp` (https://lp.sandroaugusto.dev).
+#
+# Two jobs, so the Cloudflare token never sits next to code from the repository or
+# its dependencies: `build` installs and runs that code with no secret and hands
+# the static files over as an artifact; `deploy` checks out nothing and runs only
+# a pinned wrangler and the shell below.
+name: Web
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Daily, so the fee report does not go stale.
+    - cron: '41 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the page and the fee report
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # --ignore-scripts: no git hooks in the runner.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Typecheck, lint, format, tests, the library build and the web build.
+      - run: pnpm check
+
+      - name: Generate the fee report
+        run: |
+          git fetch --depth=1 origin data/fee-growth:refs/remotes/origin/data/fee-growth
+          mkdir -p .cache
+          files=()
+          for f in $(git ls-tree --name-only origin/data/fee-growth fee-growth/ | grep -E '^fee-growth/[0-9]{4}-[0-9]{2}\.jsonl$'); do
+            out=".cache/fee-$(basename "$f")"
+            git show "origin/data/fee-growth:$f" > "$out"
+            files+=("$out")
+          done
+          node dist/cli/fee-report.js "${files[@]}" > web/public/fee-report.json
+
+      - run: pnpm --filter web build
+
+      - name: Check the output
+        run: |
+          test -s web/dist/index.html
+          test -s web/dist/_headers
+          test -s web/dist/fee-report.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: site
+          path: dist
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >
+          npx --yes wrangler@4.176.0 pages deploy dist
+          --project-name lp --branch main --commit-hash "$GITHUB_SHA"
+
+      # The Cloudflare documentation does not say outright that Direct Upload
+      # applies _headers, so every deploy checks the served headers against it.
+      - name: Check the served headers
+        run: |
+          url="https://lp.sandroaugusto.dev/?deploy=$GITHUB_RUN_ID"
+          expected=$(grep -E '^  [A-Za-z-]+: ' dist/_headers | sed 's/^  //')
+          for attempt in 1 2 3 4 5 6 7 8; do
+            served=$(curl -fsS -D - -o /dev/null "$url" | tr -d '\r')
+            missing=0
+            while IFS= read -r line; do
+              grep -qiF -- "$line" <<< "$served" || { echo "missing: $line"; missing=1; }
+            done <<< "$expected"
+            if [ "$missing" = 0 ]; then
+              curl -fsS -o /dev/null "https://lp.sandroaugusto.dev/fee-report.json?deploy=$GITHUB_RUN_ID"
+              echo "Headers and fee report served."
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
