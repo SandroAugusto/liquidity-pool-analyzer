@@ -29,7 +29,7 @@ One page, no routing.
 
 1. **What this is.** Two sentences: the question it answers, that it is read-only
    and runs in the browser, and that the address leaves the tab only in requests to
-   the RPC endpoint.
+   the RPC endpoint the user chose: the public mainnet endpoint by default, or the provider of a personal one.
 2. **Form.**
    - Solana address. Validated as a base58 32-byte address with `@solana/kit`'s
      `isAddress` before any request.
@@ -144,8 +144,18 @@ An error on one position fails that card only; the others still show.
 - Lint: the signing and transaction-construction bans, the dynamic-import ban and the
   adapters-via-index rule cover `web/`; `tests/lint-boundaries.test.ts` proves each
   for a file under `web/src/`. `web/` never calls `recordingPort` or `replayPort`.
-- CSP, as a `<meta>` tag: `default-src 'self'; script-src 'self'; connect-src https:;
-img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'`.
+- Headers, from `web/public/_headers` (copied to the build output):
+
+  ```
+  /*
+    Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src https:; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+    Referrer-Policy: no-referrer
+    X-Content-Type-Options: nosniff
+    Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), clipboard-read=()
+  ```
+
+- Error messages are the fixed texts in "Errors". The "any other error" row shows the
+  error's `name`, never its `message`, which can contain the endpoint URL.
 - No third-party script, font or image. No analytics, no error reporting.
 - The privacy guard (`scripts/check-no-fixtures.mjs`) and the "No private position
   data" rule apply to `web/` unchanged: tests use the synthetic chain only.
@@ -165,15 +175,20 @@ img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'`.
 
 ## Hosting
 
+- Cloudflare Pages project `lp`, Direct Upload. Custom domain `lp.sandroaugusto.dev`,
+  added under the project's Custom domains; Cloudflare creates the DNS record.
 - Workflow `.github/workflows/web.yml`: on push to `main`, on a daily schedule (the
-  fee report goes stale) and on manual dispatch. Build job (read-only, no secret):
-  install with `--frozen-lockfile --ignore-scripts`, `pnpm check`, build the library,
-  generate the fee report, build `web/`. Deploy job: `actions/deploy-pages`, with
-  `pages: write` and `id-token: write`.
-- Custom domain `lp.sandroaugusto.dev`, set in the repository's Pages settings.
-- Cloudflare DNS: `CNAME lp → sandroaugusto.github.io`, **DNS only**, permanently.
-- The domain is verified on the GitHub account before the first deploy.
-- "Enforce HTTPS" is turned on once the certificate is issued.
+  fee report goes stale) and on manual dispatch.
+  - Build job (read-only, no secret): install with `--frozen-lockfile
+--ignore-scripts`, `pnpm check`, build the library, generate the fee report,
+    build `web/`, upload the output as an artifact.
+  - Deploy job: downloads the artifact and runs `wrangler pages deploy` with
+    `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit, this account only). It checks out
+    and runs nothing from the repository.
+- Actions pinned by commit SHA.
+- After the first deploy, the response headers of `https://lp.sandroaugusto.dev/`
+  are checked against `_headers` (the Cloudflare documentation does not say
+  explicitly that Direct Upload applies the file).
 
 ## Running locally
 
@@ -190,7 +205,7 @@ One single-purpose PR each, in order:
 3. **`web/` reading flow**: workspace, Vite and React setup, lint coverage, the page
    up to the position cards and errors, component tests.
 4. **Fee report**: the build script, its tests, and the report section of the page.
-5. **Deploy**: the workflow, the README section (trust note, local run), and the
-   domain checklist above carried out.
+5. **Deploy**: the workflow, the README section (trust note, local run), the
+   Cloudflare project and domain, and the header check above.
 
 Each PR states which acceptance items above it closes.

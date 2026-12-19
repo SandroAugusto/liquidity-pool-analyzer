@@ -63,16 +63,24 @@ only: an endpoint URL can carry an API key, and nothing is written to storage.
 
 **No trace of the wallet outside the tab.** The address is never put in the URL
 (path, query or fragment), never stored, never logged to the console; there is no
-analytics, error reporting or third-party script. A `<meta>` Content Security Policy
-limits scripts to the same origin and network requests to HTTPS.
+analytics, error reporting or third-party script. Error messages are fixed texts: none
+echoes the address or the RPC endpoint, which can carry an API key. The page says
+plainly that the address is sent to the RPC endpoint the user chose, and to no one
+else.
 
-**Hosting: GitHub Pages at `lp.sandroaugusto.dev`.** Deployed by a GitHub Actions
-workflow from `main`. The custom domain is set in the repository's Pages settings
-(a publishing workflow ignores a `CNAME` file). DNS is a `CNAME` record at
-Cloudflare from `lp` to `sandroaugusto.github.io`, kept **DNS only**: with the
-Cloudflare proxy on, GitHub cannot issue or renew the certificate. The domain is
-verified on the GitHub account so no other account can publish on it. A later move
-to Cloudflare Pages changes only where the record points; the URL stays.
+**Security headers set by the host**, from a `_headers` file in the build output:
+a Content Security Policy that limits scripts to the same origin, network requests to
+HTTPS and framing to none, plus `Referrer-Policy: no-referrer`,
+`X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off every
+browser feature the page does not use.
+
+**Hosting: Cloudflare Pages at `lp.sandroaugusto.dev`.** The `sandroaugusto.dev`
+zone is already on Cloudflare, so the custom domain is added in the Pages project
+and Cloudflare creates its DNS record. Cloudflare Pages serves the `_headers` file,
+which GitHub Pages cannot. The site is deployed from GitHub Actions with
+`wrangler pages deploy` (Direct Upload), not with Cloudflare's Git integration: the
+build stays in the same workflow as `pnpm check`, it needs the `data/fee-growth`
+branch, and no third-party app gets read access to the repository.
 
 ## Consequences
 
@@ -92,8 +100,10 @@ to Cloudflare Pages changes only where the record points; the URL stays.
   `jsdom`. Each is pinned in `pnpm-lock.yaml`. CI keeps installing with
   `--ignore-scripts`; if the build needs an install script, that is an amendment to
   this ADR, not a silent change to `pnpm.onlyBuiltDependencies`.
-- A new workflow with `pages: write` and `id-token: write`, limited to its deploy
-  job; the build job is read-only and uses no secret.
+- A new workflow and one new secret, `CLOUDFLARE_API_TOKEN`, scoped to Cloudflare
+  Pages edit on this account only and available to the deploy job only. The build
+  job is read-only, uses no secret and hands the built site to the deploy job as an
+  artifact; the deploy job runs no code from the repository.
 
 ## Alternatives considered
 
@@ -106,6 +116,11 @@ to Cloudflare Pages changes only where the record points; the URL stays.
 - **A separate repository for the UI.** Cleaner dependency graph, but the lint
   boundaries, the privacy guard and the review rules would have to be duplicated and
   could drift. One repository keeps one set of rules.
+- **GitHub Pages.** Free and in the same place as the code, but it cannot set
+  response headers, so the CSP would be a `<meta>` tag, which cannot forbid framing.
+- **Cloudflare's Git integration.** Simpler to set up, but it builds outside the
+  workflow that runs `pnpm check`, would have to fetch the data branch itself, and
+  needs a GitHub app with read access to the repository.
 - **Fetching snapshots and Coinbase prices in the browser.** Keeps the figures live
   between deploys, but adds two hosts the page talks to and puts the analysis on
   every visitor's machine for data that changes slowly. Precomputing on deploy is
