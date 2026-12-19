@@ -23,6 +23,7 @@ import {
   simulateCentredPositions,
 } from '../research/exit-time.js';
 import type { PositionOutcome, SigmaEstimator } from '../research/exit-time.js';
+import { describeError } from './describe-error.js';
 
 const USAGE = 'usage: pnpm exit-time-study --from YYYY-MM-DD --to YYYY-MM-DD [--step hour|minute]';
 
@@ -223,7 +224,7 @@ export function runIfScript(
       process.exitCode = code;
     },
     (error: unknown) => {
-      process.stderr.write(`${String(error)}\n`);
+      process.stderr.write(`${describeError(error, process.env)}\n`);
       process.exitCode = 1;
     },
   );
