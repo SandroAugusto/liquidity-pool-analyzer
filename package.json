@@ -46,6 +46,7 @@
     "exit-time-forecast": "pnpm -s build && node dist/cli/exit-time-forecast.js",
     "fee-snapshot": "pnpm -s build && node dist/cli/fee-snapshot.js",
     "proxy-basis": "pnpm -s build && node dist/cli/proxy-basis.js",
+    "fee-report": "pnpm -s build && node dist/cli/fee-report.js",
     "fee-volatility": "pnpm -s build && node dist/cli/fee-volatility.js",
     "prepare": "lefthook install",
     "web:check": "pnpm --filter web typecheck && pnpm --filter web test && pnpm --filter web build"

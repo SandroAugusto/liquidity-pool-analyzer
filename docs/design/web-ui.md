@@ -109,22 +109,35 @@ the UI calls it the divergence residual and not the divergence loss.
 
 ## Pool fees against divergence
 
-A build script, `web/scripts/fee-report.ts`, runs in the deploy workflow:
+A command, `pnpm fee-report` (`src/cli/fee-report.ts`), runs in the deploy workflow.
+It lives in the library rather than in `web/`, because `web/` may import only the
+package's public exports and the measurement uses `src/research/`:
 
-1. checks out `data/fee-growth` read-only and reads every monthly file;
-2. fetches the Coinbase hourly reference prices the same way `pnpm fee-volatility`
-   does (ADR-0006);
-3. calls `pairFeesWithVolatility`, `summarize` and `inRangeRates` from
-   `src/research/fee-volatility.ts` with the CLI's default widths;
-4. writes `web/public/fee-report.json`: the time it was computed, the first and last
-   snapshot time, the widths, and per pool the address, fee rate, the fields
-   `summarize` and `inRangeRates` return, and the skipped-interval counts.
+1. the workflow checks out `data/fee-growth` read-only and passes every monthly file;
+2. it measures the pools exactly as `pnpm fee-volatility` does (`measurePools`, shared
+   by both commands), with the Coinbase hourly reference prices (ADR-0006);
+3. `buildFeeReport` in `src/report/` summarises each pool and projects it onto the
+   CLI's default widths;
+4. the output goes to `web/public/fee-report.json` (ignored by git): the time it was
+   computed, the first and last snapshot time, the pair, the widths, and per pool the
+   address, fee rate, skipped-interval counts, the summary (or `null` when no interval
+   was measurable) and the rates per width.
 
-The page renders it as a table per pool with the caveats the module states (a
-driftless price; hours out of range ignored) and the time it was computed. A
-position whose pool is in the report gets a link to its table and its log
-half-width, `ln(upper / lower) / 2`, shown for reference; nothing is interpolated
-between widths. A position in any other pool shows "This pool is not tracked".
+The page fetches the file from its own origin and checks every field with
+`parseFeeReport`; a missing or malformed file shows "The fee report is not
+available." and no figure.
+
+The section shows one table of every measured pool (fee rate, short address,
+fees ÷ LVR, median interval ratio, intervals and days), a line naming the pools with
+no active liquidity, and per measured pool a collapsible table of fee return, LVR and
+net per day in range at each width. The ratio is the same at every width, so the
+per-width table shows the net instead of repeating it. A pool where the reader holds
+a position is marked "Yours" and opens by default, with the position's log
+half-width, `ln(upper / lower) / 2`, for reference; nothing is interpolated between
+widths. The card of a position in a tracked pool links to that table; a position in
+any other pool shows "This pool is not tracked for fees against divergence". Caveats
+stated with the table: a driftless price, hours out of range ignored, and a few weeks
+covering one volatility regime.
 
 ## Errors
 
@@ -221,7 +234,7 @@ One single-purpose PR each, in order:
    map and the public exports the UI needs, coverage entry, tests.
 3. **`web/` reading flow**: workspace, Vite and React setup, lint coverage, the page
    up to the position cards and errors, component tests.
-4. **Fee report**: the build script, its tests, and the report section of the page.
+4. **Fee report**: `pnpm fee-report`, `buildFeeReport` and `parseFeeReport`, their tests, and the report section of the page.
 5. **Deploy**: the workflow, the README section (trust note, local run), the
    Cloudflare project and domain, and the header check above.
 

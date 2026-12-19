@@ -1,5 +1,5 @@
 /**
- * `pnpm fee-volatility`, offline: a fake candles endpoint and synthetic snapshots
+ * `pnpm fee-volatility` and `pnpm fee-report`, offline: a fake candles endpoint and synthetic snapshots
  * on public pool addresses.
  *
  * The endpoint prices SOL-USD at 75 and BTC-USD at 7,500 on even hours and 7,575
@@ -12,9 +12,11 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { main as feeReport } from '../../src/cli/fee-report.js';
 import { main, parseArgs } from '../../src/cli/fee-volatility.js';
 import type { FeeVolatilityDeps } from '../../src/cli/fee-volatility.js';
 import { quotePerBase, tokenAmounts } from '../../src/math/index.js';
+import { parseFeeReport } from '../../src/report/index.js';
 import { formatSnapshotLine } from '../../src/research/fee-snapshots.js';
 
 const POOL = 'B5EwJVDuAauzUEEdwvbuXzbFFgEYnUqqS37TUM1c4PQA';
@@ -148,5 +150,49 @@ describe('fee-volatility', () => {
     expect(await main(['a.jsonl'], r.d)).toBe(1);
     expect(r.err.join('')).toContain('quotes the pair in reverse');
     expect(r.calls).toEqual([]);
+  });
+});
+
+describe('fee-report', () => {
+  const NOW = new Date('2026-11-03T06:00:00Z');
+
+  it('writes the same measurement as JSON at the default widths', async () => {
+    const { d, out } = deps({ 'a.jsonl': SNAPSHOTS });
+
+    expect(await feeReport(['a.jsonl'], { ...d, now: () => NOW })).toBe(0);
+
+    const report = parseFeeReport(JSON.parse(out.join('')));
+    expect(report.computedAt).toBe('2026-11-03T06:00:00.000Z');
+    expect(report.firstSnapshotAt).toBe('2026-11-01T00:30:00.000Z');
+    expect(report.lastSnapshotAt).toBe('2026-11-02T12:30:00.000Z');
+    expect(report.pair).toEqual({ base: 'WBTC', quote: 'SOL' });
+    expect(report.widths).toEqual([0.05, 0.1, 0.15, 0.2]);
+    const [pool, empty] = report.pools;
+    expect(pool?.pool).toBe(POOL);
+    expect(pool?.summary?.intervals).toBe(2);
+    expect(pool?.summary?.feeToLvr).toBeCloseTo(3.09, 2);
+    expect(pool?.summary?.medianIntervalFeeToLvr).toBeCloseTo(2.95, 2);
+    // The hand-computed rates at h = 0.1 in the header.
+    expect(pool?.rates[1]?.feeReturnPerDay).toBeCloseTo(0.0188, 4);
+    expect(pool?.rates[1]?.lvrPerDay).toBeCloseTo(0.00609, 5);
+    expect(pool?.rates[1]?.netPerDay).toBeCloseTo(0.012705189718608338, 12);
+    expect(empty).toEqual({
+      pool: EMPTY,
+      feeRate: 0.0005,
+      skipped: { noLiquidity: 1, noReference: 0 },
+      summary: null,
+      rates: [],
+    });
+  });
+
+  it('refuses options and missing files, and needs two snapshots', async () => {
+    for (const argv of [[], ['a.jsonl', '--widths', '0.1']]) {
+      const { d, err } = deps({});
+      expect(await feeReport(argv, { ...d, now: () => NOW })).toBe(2);
+      expect(err.join('')).toMatch(/^usage: pnpm fee-report/);
+    }
+    const one = deps({ 'a.jsonl': line(POOL, '2026-11-01T00:30:00Z', 0, 0, 1n) });
+    expect(await feeReport(['a.jsonl'], { ...one.d, now: () => NOW })).toBe(1);
+    expect(one.out).toEqual([]);
   });
 });

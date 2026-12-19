@@ -1,8 +1,11 @@
 import { isAddress } from '@solana/kit';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, SyntheticEvent } from 'react';
 
 import { messageFor } from './errors';
+import { loadFeeReport, logHalfWidth } from './feeReport';
+import type { FeeReportState, LoadFeeReport } from './feeReport';
+import { FeeReportSection } from './FeeReportSection';
 import { PositionCard } from './PositionCard';
 import { ReadCancelledError, readWallet } from './reader';
 import type { PositionOutcome, Progress } from './reader';
@@ -18,15 +21,48 @@ type ReadState =
 export interface AppProps {
   /** Injected in tests; the live reader otherwise. */
   readonly read?: typeof readWallet;
+  /** Injected in tests; fetches `fee-report.json` next to the page otherwise. */
+  readonly loadReport?: LoadFeeReport;
 }
 
-export function App({ read = readWallet }: AppProps): JSX.Element {
+export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps): JSX.Element {
   // Held in component state only: never in the URL, storage or the console.
   const [address, setAddress] = useState('');
   const [rpcUrl, setRpcUrl] = useState(DEFAULT_RPC_URL);
   const [fieldError, setFieldError] = useState<{ address?: string; rpcUrl?: string }>({});
   const [state, setState] = useState<ReadState>({ kind: 'idle' });
   const running = useRef<AbortController | null>(null);
+  const [report, setReport] = useState<FeeReportState>({ kind: 'loading' });
+
+  useEffect(() => {
+    let current = true;
+    void loadReport().then((loaded) => {
+      if (current) {
+        setReport(loaded === null ? { kind: 'unavailable' } : { kind: 'ready', report: loaded });
+      }
+    });
+    return (): void => {
+      current = false;
+    };
+  }, [loadReport]);
+
+  const tracked = useMemo(
+    () => (report.kind === 'ready' ? new Set(report.report.pools.map((p) => p.pool)) : null),
+    [report],
+  );
+  const widthsByPool = useMemo(() => {
+    const widths = new Map<string, number[]>();
+    if (state.kind === 'done' && tracked !== null) {
+      for (const outcome of state.outcomes) {
+        const { pool } = outcome.reading.source;
+        if ('result' in outcome && tracked.has(pool)) {
+          const { lower, upper } = outcome.reading.position.range;
+          widths.set(pool, [...(widths.get(pool) ?? []), logHalfWidth(lower, upper)]);
+        }
+      }
+    }
+    return widths;
+  }, [state, tracked]);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -150,8 +186,12 @@ export function App({ read = readWallet }: AppProps): JSX.Element {
             {state.detail === undefined ? null : <p className="num muted">{state.detail}</p>}
           </div>
         ) : null}
-        {state.kind === 'done' ? <Results outcomes={state.outcomes} at={state.at} /> : null}
+        {state.kind === 'done' ? (
+          <Results outcomes={state.outcomes} at={state.at} tracked={tracked} />
+        ) : null}
       </section>
+
+      <FeeReportSection state={report} widthsByPool={widthsByPool} />
 
       <footer className="footer">
         <p>
@@ -208,9 +248,11 @@ function Reading({
 function Results({
   outcomes,
   at,
+  tracked,
 }: {
   readonly outcomes: readonly PositionOutcome[];
   readonly at: Date;
+  readonly tracked: ReadonlySet<string> | null;
 }): JSX.Element {
   if (outcomes.length === 0) {
     return (
@@ -232,7 +274,11 @@ function Results({
       </div>
       <div className="cards">
         {outcomes.map((outcome) => (
-          <PositionCard key={outcome.reading.source.position} outcome={outcome} />
+          <PositionCard
+            key={outcome.reading.source.position}
+            outcome={outcome}
+            tracked={tracked === null ? null : tracked.has(outcome.reading.source.pool)}
+          />
         ))}
       </div>
     </>

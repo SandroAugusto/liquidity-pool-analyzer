@@ -14,3 +14,6 @@ tests/fixtures/
 
 # Public market data downloaded by research commands (ADR-0006); never committed.
 .cache/
+
+# Written by `pnpm fee-report` in the deploy workflow; never committed.
+web/public/fee-report.json

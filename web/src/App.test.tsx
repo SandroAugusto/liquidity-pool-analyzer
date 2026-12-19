@@ -5,13 +5,17 @@ import { UnsupportedHistoryError, resultAgainstHold } from 'liquidity-pool-analy
 
 import { App } from './App';
 import { ENDPOINT_MESSAGE } from './errors';
-import { deposit, reading } from './fixtures';
+import type { LoadFeeReport } from './feeReport';
+import { deposit, feeReport, reading } from './fixtures';
 import type { PositionOutcome, readWallet } from './reader';
 
 // A valid address (the system program); no wallet is involved.
 const ADDRESS = '11111111111111111111111111111111';
 
 type Read = typeof readWallet;
+
+const NO_REPORT: LoadFeeReport = () => Promise.resolve(null);
+const REPORT: LoadFeeReport = () => Promise.resolve(feeReport());
 
 function fill(address: string, rpc?: string): void {
   fireEvent.change(screen.getByLabelText('Solana address'), { target: { value: address } });
@@ -39,7 +43,7 @@ afterEach(() => {
 describe('App', () => {
   it('refuses an invalid address without reading', () => {
     const read = vi.fn<Read>();
-    render(<App read={read} />);
+    render(<App loadReport={NO_REPORT} read={read} />);
     fill('not-an-address');
     expect(screen.getByText('Not a Solana address.')).toBeDefined();
     expect(read).not.toHaveBeenCalled();
@@ -47,7 +51,7 @@ describe('App', () => {
 
   it('refuses an endpoint that is not https', () => {
     const read = vi.fn<Read>();
-    render(<App read={read} />);
+    render(<App loadReport={NO_REPORT} read={read} />);
     fill(ADDRESS, 'http://rpc.example.invalid');
     expect(screen.getByText('The endpoint must be an https:// address.')).toBeDefined();
     expect(read).not.toHaveBeenCalled();
@@ -59,7 +63,7 @@ describe('App', () => {
       error: new UnsupportedHistoryError('b', 'liquidity was withdrawn'),
     };
     const read = vi.fn<Read>(() => Promise.resolve([computed('a'), failed]));
-    render(<App read={read} />);
+    render(<App loadReport={NO_REPORT} read={read} />);
     fill(ADDRESS);
 
     await screen.findByText('2 open positions');
@@ -95,13 +99,15 @@ describe('App', () => {
   });
 
   it('says so when the address has no open position', async () => {
-    render(<App read={() => Promise.resolve([])} />);
+    render(<App loadReport={NO_REPORT} read={() => Promise.resolve([])} />);
     fill(ADDRESS);
     await screen.findByText('No open Orca positions found for this address.');
   });
 
   it('shows a fixed message when the read fails', async () => {
-    render(<App read={() => Promise.reject(new TypeError('fetch failed'))} />);
+    render(
+      <App loadReport={NO_REPORT} read={() => Promise.reject(new TypeError('fetch failed'))} />,
+    );
     fill(ADDRESS);
     expect((await screen.findByRole('alert')).textContent).toContain(ENDPOINT_MESSAGE);
   });
@@ -120,7 +126,7 @@ describe('App', () => {
         finish = resolve;
       });
     };
-    render(<App read={read} />);
+    render(<App loadReport={NO_REPORT} read={read} />);
     fill(ADDRESS);
     await screen.findByText('Reading history of position 2 of 3');
     expect(screen.getByText('31 of 50 transactions')).toBeDefined();
@@ -138,7 +144,7 @@ describe('App', () => {
     const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => undefined),
     );
-    render(<App read={() => Promise.resolve([computed('a')])} />);
+    render(<App loadReport={NO_REPORT} read={() => Promise.resolve([computed('a')])} />);
     fill(ADDRESS);
     await screen.findByText('1 open position');
 
@@ -149,5 +155,46 @@ describe('App', () => {
     for (const spy of logged) {
       expect(JSON.stringify(spy.mock.calls)).not.toContain(ADDRESS);
     }
+  });
+
+  it('says so when the fee report is not available', async () => {
+    render(<App loadReport={NO_REPORT} read={vi.fn<Read>()} />);
+    await screen.findByText('The fee report is not available.');
+  });
+
+  it('shows the fee report and links each tracked position to its pool', async () => {
+    // pool-a is tracked, pool-b is not; pool-c's position failed and gets no link.
+    const failed: PositionOutcome = {
+      reading: reading('c'),
+      error: new UnsupportedHistoryError('c', 'liquidity was withdrawn'),
+    };
+    render(
+      <App
+        loadReport={REPORT}
+        read={() => Promise.resolve([computed('a'), computed('b'), failed])}
+      />,
+    );
+    await screen.findByText('Computed 19 Dec 2026, 06:00 UTC · snapshots 27 Nov – 19 Dec');
+    expect(screen.getByText(/Not measured, no active liquidity: 0.3% · pool…ol-z/)).toBeDefined();
+    // Nobody's position yet: every pool detail is closed.
+    expect(document.querySelector('details[open]')).toBeNull();
+
+    fill(ADDRESS);
+    await screen.findByText('3 open positions');
+
+    const links = screen.getAllByRole('link', { name: 'Pool fees against divergence' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#pool-pool-a']);
+    expect(
+      screen.getAllByText('This pool is not tracked for fees against divergence'),
+    ).toHaveLength(1);
+
+    const detail = document.getElementById('pool-pool-a');
+    expect(detail?.hasAttribute('open')).toBe(true);
+    // Range 900–1100 (fixtures): ln(1100 / 900) / 2 = 0.100.
+    expect(detail?.textContent).toContain('Your position: log half-width 0.100');
+    expect(detail?.textContent).toContain('1 interval skipped');
+    expect(screen.getByText('Yours')).toBeDefined();
+    const row = [...(detail?.querySelectorAll('tbody tr') ?? [])].map((tr) => tr.textContent);
+    expect(row).toEqual(['0.100.410%0.205%0.205%', '0.200.210%0.105%0.105%']);
   });
 });
