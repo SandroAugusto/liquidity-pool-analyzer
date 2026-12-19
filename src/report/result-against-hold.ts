@@ -19,7 +19,7 @@
  * held; what the owner did with them afterwards is not followed.
  */
 
-import { tokenAmounts, valueInQuote } from '../math/index.js';
+import { ensureFinite, tokenAmounts, valueInQuote } from '../math/index.js';
 import type { QuotePerBase, TokenAmounts } from '../math/index.js';
 import type { PositionEvent, PositionReading, ReadingSource } from '../positions/index.js';
 import { EventMismatchError, UnsupportedHistoryError } from './errors.js';
@@ -86,6 +86,14 @@ export function resultAgainstHold(
   for (const event of events) {
     if (event.source.position !== position || event.source.pool !== reading.source.pool) {
       throw new EventMismatchError(position, `event ${event.signature} is of another position`);
+    }
+    if (event.slot > reading.slot) {
+      // The state was read before this event: its fees owed may still include
+      // what the event collected. Combining the two would count them twice.
+      throw new EventMismatchError(
+        position,
+        `event ${event.signature} is newer than the position state; read both again`,
+      );
     }
     if (previousSlot !== null && event.slot < previousSlot) {
       throw new EventMismatchError(position, 'events are not oldest first');
@@ -155,9 +163,9 @@ export function resultAgainstHold(
     feesOwedValueInQuote,
     collectedNotReinvestedValueInQuote,
     resultInQuote,
-    resultFraction: resultInQuote / holdValueInQuote,
+    resultFraction: ensureFinite(resultInQuote / holdValueInQuote, 'resultAgainstHold'),
     feesEarnedInQuote,
-    divergenceResidualInQuote: resultInQuote - feesEarnedInQuote,
+    divergenceResidualInQuote: ensureFinite(resultInQuote - feesEarnedInQuote, 'resultAgainstHold'),
   };
 }
 

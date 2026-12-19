@@ -698,6 +698,11 @@ holding moved into `src/report/`, as the browser UI requires.
   in the last bit; only the second leaves the baseline exactly unchanged when
   everything collected is put back, so the accounting uses it.
 
+- **"A position's history and its state describe the same moment."** They are two
+  reads: a collect between them is in the history while the state still shows
+  those fees as owed, and the result counted them twice (review of #18). Events
+  newer than the state are now refused, and so are figures that are not finite.
+
 ### Proof the tests have teeth
 
 - `tests/report/result-against-hold.test.ts`: adding every token put back to the

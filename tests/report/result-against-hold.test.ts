@@ -9,7 +9,13 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { createPosition, createRange, quotePerBase, tokenAmounts } from '../../src/math/index.js';
+import {
+  NumericOverflowError,
+  createPosition,
+  createRange,
+  quotePerBase,
+  tokenAmounts,
+} from '../../src/math/index.js';
 import type {
   PositionEvent,
   PositionEventKind,
@@ -23,10 +29,14 @@ import {
 
 const SOURCE = { protocol: 'orca-whirlpool', pool: 'pool-1', position: 'position-1' } as const;
 
+/** Later than every event the tests create, unless a test sets it. */
+const READ_SLOT = 10n ** 15n;
+
 function reading(
   price: number,
   amounts: readonly [number, number],
   owed: readonly [number, number] = [0, 0],
+  slot: bigint = READ_SLOT,
 ): PositionReading {
   return {
     source: SOURCE,
@@ -36,7 +46,7 @@ function reading(
     amounts: tokenAmounts(amounts[0], amounts[1]),
     feesOwed: tokenAmounts(owed[0], owed[1]),
     feeRate: 0.0005,
-    slot: 100n,
+    slot,
   };
 }
 
@@ -78,7 +88,7 @@ describe('resultAgainstHold, worked examples', () => {
     expect(result.feesEarnedInQuote).toBeCloseTo(18, 9);
     expect(result.divergenceResidualInQuote).toBeCloseTo(-10, 9);
     expect(result.eventCount).toBe(2);
-    expect(result.slot).toBe(100n);
+    expect(result.slot).toBe(READ_SLOT);
   });
 
   it('counts tokens put back up to the uncollected balance as fees, the rest as capital', () => {
@@ -150,6 +160,29 @@ describe('resultAgainstHold, refusals', () => {
         resultAgainstHold(reading(1000, [1, 1000]), [event('increaseLiquidity', 1, 1000, source)]),
       ).toThrow(EventMismatchError);
     }
+  });
+
+  it('refuses an event newer than the position state', () => {
+    // Reading at slot 100 still shows the 10 owed that a collect at slot 101
+    // paid out: accepting it would count the 10 twice (result 20 instead of 10).
+    const newer: PositionEvent = { ...event('collect', 0, 10), slot: 101n };
+    expect(() =>
+      resultAgainstHold(reading(1, [0, 100], [0, 10], 100n), [
+        { ...event('increaseLiquidity', 0, 100), slot: 1n },
+        newer,
+      ]),
+    ).toThrow(EventMismatchError);
+  });
+
+  it('refuses figures that are not finite', () => {
+    // Each valuation is finite (1e308), their sum is not.
+    expect(() =>
+      resultAgainstHold(reading(1, [0, 1e308], [0, 1e308]), [event('increaseLiquidity', 0, 1e308)]),
+    ).toThrow(NumericOverflowError);
+    // A deposit worth 1e-310 makes the fraction 1 / 1e-310 = Infinity.
+    expect(() =>
+      resultAgainstHold(reading(1, [0, 1]), [event('increaseLiquidity', 0, 1e-310)]),
+    ).toThrow(NumericOverflowError);
   });
 
   it('refuses events that are not oldest first', () => {
