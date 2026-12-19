@@ -186,6 +186,12 @@ An error on one position fails that card only; the others still show.
     `CLOUDFLARE_API_TOKEN` (Cloudflare Pages edit, this account only). It checks out
     and runs nothing from the repository.
 - Actions pinned by commit SHA.
+- Cost on the Free plan: requests to static assets are free and unlimited; the
+  site uses no Pages Functions, which would count against the Workers request
+  quota. Deploys are one a day plus pushes to `main`, far below the 500 builds a
+  month the Free plan allows. A visit runs nothing in GitHub Actions and uses no
+  secret: the visitor's browser reads the static files and calls the RPC endpoint
+  itself.
 - After the first deploy, the response headers of `https://lp.sandroaugusto.dev/`
   are checked against `_headers` (the Cloudflare documentation does not say
   explicitly that Direct Upload applies the file).
