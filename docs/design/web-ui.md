@@ -29,12 +29,14 @@ One page, no routing, in system fonts: the page loads nothing from another host.
 
 1. **What this is.** Two sentences: the question it answers, that it is read-only
    and runs in the browser, and that the address leaves the tab only in requests to
-   the RPC endpoint the user chose: the public mainnet endpoint by default, or the provider of a personal one.
+   the RPC endpoint the user chose.
 2. **Form.**
    - Solana address. Validated as a base58 32-byte address with `@solana/kit`'s
      `isAddress` before any request.
-   - RPC endpoint, prefilled with the public mainnet endpoint, with a note that a
-     personal endpoint (free tiers exist) avoids rate limits. Must be `https:`.
+   - RPC endpoint, empty and required, with a note that the public Solana endpoints
+     refuse browsers and that free tiers exist. Must be `https:`. The public mainnet
+     endpoint answers HTTP 403 to requests it takes for a browser's (found on the
+     first deploy), so there is no default.
    - "Read" button. Disabled while a read is running.
 3. **Progress.** "Reading positions…", then "Reading history: n of N transactions"
    per position. A read can be cancelled; a cancelled read shows nothing.
@@ -141,15 +143,16 @@ covering one volatility regime.
 
 ## Errors
 
-| Cause                                                                                      | Message                                                                                                           |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Invalid address                                                                            | "Not a Solana address."                                                                                           |
-| An HTTP error from the RPC                                                                 | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`) |
-| No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error           |
-| `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                        |
-| `UnsupportedHistoryError`                                                                  | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."                                            |
-| `InvalidTransactionError`                                                                  | "The history could not be read completely, so no result is shown."                                                |
-| Any other error                                                                            | "Unexpected error." and the error's name                                                                          |
+| Cause                                                                                      | Message                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid address                                                                            | "Not a Solana address."                                                                                                                        |
+| HTTP 403 from the RPC                                                                      | "The endpoint refused requests from this page. Public endpoints refuse browsers; use your own, or check its allowed domains.", with `HTTP 403` |
+| Any other HTTP error from the RPC                                                          | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`)                              |
+| No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error                                        |
+| `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                                                     |
+| `UnsupportedHistoryError`                                                                  | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."                                                                         |
+| `InvalidTransactionError`                                                                  | "The history could not be read completely, so no result is shown."                                                                             |
+| Any other error                                                                            | "Unexpected error." and the error's name                                                                                                       |
 
 | `AmbiguousQuoteError` | "A position is in a pair with no known quote token; not supported yet." |
 | `EventMismatchError`, `InconsistentReadError` | "The position changed while it was being read. Read again." |

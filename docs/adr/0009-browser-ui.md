@@ -57,8 +57,8 @@ computes it and ships it as a static JSON file. The browser fetches nothing from
 GitHub or Coinbase. It covers only the pools the snapshot workflow records (the
 public Orca WBTC/SOL pools); for any other pool the UI says the pool is not tracked.
 
-**RPC endpoint chosen by the user.** A field for the user's own endpoint, with the
-public mainnet endpoint as the default. The value lives in memory for the session
+**RPC endpoint chosen by the user.** A required field for the user's own endpoint,
+with no default: the public mainnet endpoint answers HTTP 403 to browsers. The value lives in memory for the session
 only: an endpoint URL can carry an API key, and nothing is written to storage.
 
 **No trace of the wallet outside the tab.** The address is never put in the URL
@@ -93,7 +93,8 @@ branch, and no third-party app gets read access to the repository.
 - Users trust the publisher on every load: whoever controls the repository or its
   workflows can change the code that reads their address. The README states this
   and documents running the UI locally from a tagged release.
-- The public endpoint rate-limits: history needs one `getTransaction` per
+- The public Solana endpoints refuse browsers (HTTP 403), so the user must bring an
+  endpoint; free tiers rate-limit, and history needs one `getTransaction` per
   transaction that touched a position. The UI shows progress and fails explicitly;
   it never shows a figure computed from a partial history.
 - New dependencies of `web/`: `react`, `react-dom` and `@solana/kit` (the same

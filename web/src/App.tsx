@@ -10,8 +10,6 @@ import { PositionCard } from './PositionCard';
 import { ReadCancelledError, readWallet } from './reader';
 import type { PositionOutcome, Progress } from './reader';
 
-export const DEFAULT_RPC_URL = 'https://api.mainnet-beta.solana.com';
-
 type ReadState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading'; readonly progress: Progress | null }
@@ -28,7 +26,7 @@ export interface AppProps {
 export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps): JSX.Element {
   // Held in component state only: never in the URL, storage or the console.
   const [address, setAddress] = useState('');
-  const [rpcUrl, setRpcUrl] = useState(DEFAULT_RPC_URL);
+  const [rpcUrl, setRpcUrl] = useState('');
   const [fieldError, setFieldError] = useState<{ address?: string; rpcUrl?: string }>({});
   const [state, setState] = useState<ReadState>({ kind: 'idle' });
   const running = useRef<AbortController | null>(null);
@@ -72,7 +70,9 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     if (!isAddress(wallet)) {
       errors.address = 'Not a Solana address.';
     }
-    if (!isHttpsUrl(endpoint)) {
+    if (endpoint === '') {
+      errors.rpcUrl = 'Paste the address of your RPC endpoint.';
+    } else if (!isHttpsUrl(endpoint)) {
       errors.rpcUrl = 'The endpoint must be an https:// address.';
     }
     setFieldError(errors);
@@ -123,8 +123,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
         <p className="lead">
           Paste a Solana address to compare each open Orca position with simply holding the tokens
           it was funded with, in the pool’s own price. Everything runs in this tab: the address
-          leaves it only in requests to the RPC endpoint you choose, the public mainnet endpoint by
-          default.
+          leaves it only in requests to the RPC endpoint you choose.
         </p>
       </header>
 
@@ -155,6 +154,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
             id="rpc"
             className="num"
             value={rpcUrl}
+            placeholder="https://mainnet.helius-rpc.com/?api-key=…"
             onChange={(event) => {
               setRpcUrl(event.target.value);
             }}
@@ -173,8 +173,8 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
           Read
         </button>
         <p className="form-note">
-          The public endpoint limits how fast history can be read. A personal endpoint (free tiers
-          exist) avoids that. Neither value is saved.
+          Use your own endpoint: the public Solana endpoints refuse requests from browsers. Free
+          tiers exist (Helius, QuickNode, Alchemy). Neither value is saved.
         </p>
       </form>
 

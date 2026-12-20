@@ -9,7 +9,7 @@ import {
 } from 'liquidity-pool-analyzer/positions';
 import { EventMismatchError, UnsupportedHistoryError } from 'liquidity-pool-analyzer/report';
 
-import { ENDPOINT_MESSAGE, messageFor } from './errors';
+import { ENDPOINT_MESSAGE, FORBIDDEN_MESSAGE, messageFor } from './errors';
 
 // Fictitious credential: nothing here exists.
 const SECRET_URL = 'https://rpc.example.invalid/?api-key=tok3n-0000-fake';
@@ -33,6 +33,15 @@ describe('messageFor', () => {
         detail: 'no answer the browser could read',
       });
     }
+  });
+
+  it('says a 403 means the endpoint refuses this page', () => {
+    const forbidden = new SolanaError(SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, {
+      headers: new Headers(),
+      message: `Forbidden ${SECRET_URL}`,
+      statusCode: 403,
+    });
+    expect(messageFor(forbidden)).toEqual({ message: FORBIDDEN_MESSAGE, detail: 'HTTP 403' });
   });
 
   it('does not take a TypeError from the page itself for an endpoint failure', () => {

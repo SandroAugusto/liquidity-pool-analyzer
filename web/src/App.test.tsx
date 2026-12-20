@@ -17,11 +17,11 @@ type Read = typeof readWallet;
 const NO_REPORT: LoadFeeReport = () => Promise.resolve(null);
 const REPORT: LoadFeeReport = () => Promise.resolve(feeReport());
 
-function fill(address: string, rpc?: string): void {
+const RPC = 'https://rpc.example.invalid/?api-key=fake';
+
+function fill(address: string, rpc: string = RPC): void {
   fireEvent.change(screen.getByLabelText('Solana address'), { target: { value: address } });
-  if (rpc !== undefined) {
-    fireEvent.change(screen.getByLabelText('RPC endpoint'), { target: { value: rpc } });
-  }
+  fireEvent.change(screen.getByLabelText('RPC endpoint'), { target: { value: rpc } });
   fireEvent.click(screen.getByRole('button', { name: 'Read' }));
 }
 
@@ -46,6 +46,15 @@ describe('App', () => {
     render(<App loadReport={NO_REPORT} read={read} />);
     fill('not-an-address');
     expect(screen.getByText('Not a Solana address.')).toBeDefined();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('asks for an endpoint, since none is filled in', () => {
+    const read = vi.fn<Read>();
+    render(<App loadReport={NO_REPORT} read={read} />);
+    expect(screen.getByLabelText<HTMLInputElement>('RPC endpoint').value).toBe('');
+    fill(ADDRESS, '');
+    expect(screen.getByText('Paste the address of your RPC endpoint.')).toBeDefined();
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -74,7 +83,7 @@ describe('App', () => {
     expect(screen.getByText(/1 history event$/)).toBeDefined();
     expect(read).toHaveBeenCalledWith(
       ADDRESS,
-      'https://api.mainnet-beta.solana.com',
+      RPC,
       expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
     );
   });
