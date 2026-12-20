@@ -549,3 +549,32 @@ progress {
 .challenge:empty {
   display: none;
 }
+
+.sum {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.sum th,
+.sum td {
+  padding: 4px 0;
+  font-weight: 400;
+}
+
+.sum th {
+  text-align: left;
+  color: var(--ink-2);
+}
+
+.sum td {
+  text-align: right;
+}
+
+.sum-total th,
+.sum-total td {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+  color: var(--ink);
+}

@@ -83,7 +83,8 @@ describe('App', () => {
 
     await screen.findByText('2 open positions');
     // −8 SOL on a 1000 SOL hold (fixtures: 990 + 2 − 1000): −0.80%.
-    expect(screen.getByText('\u22128.00 SOL')).toBeDefined();
+    // Once as the headline and once as the total of the card's sum.
+    expect(screen.getAllByText('\u22128.00 SOL')).toHaveLength(2);
     expect(screen.getByText('\u22120.80% of the hold value')).toBeDefined();
     expect(screen.getByText('Liquidity was withdrawn; not supported yet.')).toBeDefined();
     expect(screen.getByText(/1 history event$/)).toBeDefined();
