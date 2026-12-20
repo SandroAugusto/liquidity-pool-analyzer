@@ -50,6 +50,10 @@ export function messageFor(error: unknown): { readonly message: string; readonly
             : 'This position’s history is not supported yet.',
       };
     }
+    case 'ChallengeError':
+      return {
+        message: 'The anti-bot check could not be completed. Reload the page and try again.',
+      };
     case 'InvalidTransactionError':
       return { message: 'The history could not be read completely, so no result is shown.' };
     case 'EventMismatchError':

@@ -8,7 +8,7 @@ import type { FeeReportState, LoadFeeReport } from './feeReport';
 import { FeeReportSection } from './FeeReportSection';
 import { PositionCard } from './PositionCard';
 import { ReadCancelledError, readWallet } from './reader';
-import type { PositionOutcome, Progress } from './reader';
+import type { Endpoint, PositionOutcome, Progress } from './reader';
 
 type ReadState =
   | { readonly kind: 'idle' }
@@ -30,6 +30,13 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
   const [fieldError, setFieldError] = useState<{ address?: string; rpcUrl?: string }>({});
   const [state, setState] = useState<ReadState>({ kind: 'idle' });
   const running = useRef<AbortController | null>(null);
+  const challengeRef = useRef<HTMLDivElement | null>(null);
+  const challengeSlot = (): HTMLElement => {
+    if (challengeRef.current === null) {
+      throw new Error('The challenge slot is not mounted');
+    }
+    return challengeRef.current;
+  };
   const [report, setReport] = useState<FeeReportState>({ kind: 'loading' });
 
   useEffect(() => {
@@ -82,7 +89,11 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     const controller = new AbortController();
     running.current = controller;
     setState({ kind: 'reading', progress: null });
-    read(wallet, endpoint === '' ? relayUrl() : endpoint, {
+    const target: Endpoint =
+      endpoint === ''
+        ? { kind: 'relay', url: relayUrl(), challenge: () => challengeSlot() }
+        : { kind: 'own', url: endpoint };
+    read(wallet, target, {
       signal: controller.signal,
       onProgress: (progress) => {
         if (!controller.signal.aborted) {
@@ -171,6 +182,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
         <button type="submit" className="primary" disabled={state.kind === 'reading'}>
           Read
         </button>
+        <div ref={challengeRef} className="challenge" />
         <p className="form-note">
           With your own endpoint the relay is skipped. Public Solana endpoints refuse browsers, so
           it needs a key (free tiers exist). Neither value is saved.

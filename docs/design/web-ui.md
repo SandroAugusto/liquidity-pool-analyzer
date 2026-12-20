@@ -147,23 +147,36 @@ The public Solana endpoints refuse browsers: on the first deploy,
 that Solana is not on its free plan. So the page reads through a relay on its own
 origin, a Cloudflare Pages Function at `/rpc` (`web/functions/rpc.ts`):
 
-- It forwards one JSON-RPC request to Helius with the site's key, read from the
-  Pages project secret `HELIUS_API_KEY`. The key never reaches the browser, the
-  artifact or the repository; the deploy workflow copies it from the GitHub secret
-  of the same name.
-- Only the four methods the reader calls pass: `getTokenAccountsByOwner`,
-  `getMultipleAccounts`, `getSignaturesForAddress` and `getTransaction`. Any other
-  method, a batch, a body over 32 KB or an HTTP method other than POST is refused
-  before Helius is called, so the relay cannot be used to send transactions or as a
-  general RPC.
-- It stores and logs nothing; the upstream answer, status included, is passed
-  through with `cache-control: no-store`.
-- Cost: the Helius free plan (1M credits a month, 10 requests a second, about one
-  credit per call) and the Workers free plan (100,000 requests a day, shared with
-  Pages Functions). Past either limit the relay answers an error until the quota
+- **Forwarding.** One JSON-RPC request per call goes to Helius with the site's key,
+  read from the Pages secret `HELIUS_API_KEY`. The key never reaches the browser,
+  the artifact or the repository; the deploy copies it from the GitHub secret of the
+  same name. The upstream answer and its status pass through with
+  `cache-control: no-store`. Nothing is stored or logged.
+- **Methods.** Only the four the reader calls: `getTokenAccountsByOwner`,
+  `getMultipleAccounts` (at most 100 accounts), `getSignaturesForAddress` (at most
+  1000 a page) and `getTransaction`. Any other method, a batch, a body over 32 KB,
+  larger parameters or an HTTP method other than POST is refused before Helius is
+  called: the relay cannot send transactions or serve as a general RPC.
+- **Sessions.** A read needs a session. On the first read through the relay the page
+  loads Cloudflare Turnstile (managed mode: a checkbox only when Cloudflare is
+  unsure) and sends its token as the method `lp_session`. The relay checks the token
+  with Cloudflare's siteverify (one use, five minutes, hostname
+  `lp.sandroaugusto.dev`) and answers `<expiry>.<HMAC-SHA256 of expiry and caller IP>`,
+  valid for ten minutes. The HMAC key is derived from the Pages secret
+  `TURNSTILE_SECRET_KEY`. Reads carry the session in the `s` query parameter, on the
+  page's own origin; a missing, expired, forged or other-IP session gets HTTP 401,
+  and the page starts a new session once and resends.
+- **Rate limit.** A Cloudflare rate limiting rule (the one the Free plan includes)
+  blocks an IP for 10 seconds after 50 requests in 10 seconds to `/rpc`. The page
+  paces its own requests at 4 a second and retries a 429 after 1, 2 and 4 seconds,
+  so one reader stays under both this rule and Helius's 10 requests a second.
+- **Cost.** The Helius free plan (1M credits a month, 10 requests a second, about one
+  credit per call), the Workers free plan (100,000 requests a day, shared with Pages
+  Functions) and Turnstile are free. Past a quota the relay answers an error until it
   resets; nothing is billed while neither account has a payment method.
-- The 10 requests a second are shared by every reader. The reader calls one
-  request at a time, so concurrent readers slow each other down rather than fail.
+- **What remains.** An attacker with many IPs who solves Turnstile at scale can still
+  spend the monthly Helius quota; the relay then fails until the month resets, and a
+  reader can paste their own endpoint meanwhile.
 
 ## Errors
 
@@ -171,6 +184,7 @@ origin, a Cloudflare Pages Function at `/rpc` (`web/functions/rpc.ts`):
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Invalid address                                                                            | "Not a Solana address."                                                                                                                        |
 | HTTP 403 from the RPC                                                                      | "The endpoint refused requests from this page. Public endpoints refuse browsers; use your own, or check its allowed domains.", with `HTTP 403` |
+| The Turnstile check could not be completed (`ChallengeError`)                              | "The anti-bot check could not be completed. Reload the page and try again."                                                                    |
 | Any other HTTP error from the RPC                                                          | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`)                              |
 | No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error                                        |
 | `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                                                     |
@@ -209,7 +223,10 @@ place of the results.
 
 - Error messages are the fixed texts in "Errors". The "any other error" row shows the
   error's `name`, never its `message`, which can contain the endpoint URL.
-- No third-party script, font or image. No analytics, no error reporting.
+- One third-party script: Cloudflare Turnstile, from `challenges.cloudflare.com`,
+  loaded only when a read goes through the relay (the CSP allows that host in
+  `script-src` and `frame-src`). No other script, font or image from another host;
+  no analytics, no error reporting.
 - The privacy guard (`scripts/check-no-fixtures.mjs`) and the "No private position
   data" rule apply to `web/` unchanged: tests use the synthetic chain only.
 

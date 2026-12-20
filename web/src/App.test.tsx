@@ -58,7 +58,7 @@ describe('App', () => {
     await waitFor(() => {
       expect(read).toHaveBeenCalledWith(
         ADDRESS,
-        `${window.location.origin}/rpc`,
+        expect.objectContaining({ kind: 'relay', url: `${window.location.origin}/rpc` }),
         expect.anything(),
       );
     });
@@ -89,7 +89,7 @@ describe('App', () => {
     expect(screen.getByText(/1 history event$/)).toBeDefined();
     expect(read).toHaveBeenCalledWith(
       ADDRESS,
-      RPC,
+      { kind: 'own', url: RPC },
       expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
     );
   });

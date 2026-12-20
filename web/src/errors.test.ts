@@ -93,4 +93,12 @@ describe('messageFor', () => {
   it('handles a thrown value that is not an Error', () => {
     expect(messageFor(SECRET_URL)).toEqual({ message: 'Unexpected error.', detail: 'unknown' });
   });
+
+  it('reports a Turnstile check that could not be completed', () => {
+    const error = new Error('The challenge could not be solved');
+    error.name = 'ChallengeError';
+    expect(messageFor(error)).toEqual({
+      message: 'The anti-bot check could not be completed. Reload the page and try again.',
+    });
+  });
 });

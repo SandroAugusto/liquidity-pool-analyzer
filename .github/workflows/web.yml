@@ -94,16 +94,19 @@ jobs:
         with:
           node-version: 22
 
-      # The relay's key goes from the GitHub secret straight into the Pages project's
-      # secrets; it never reaches the artifact or the browser.
-      - name: Set the relay key
+      # The relay's secrets go from GitHub straight into the Pages project's secrets;
+      # they never reach the artifact or the browser.
+      - name: Set the relay secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
         run: |
-          test -n "$HELIUS_API_KEY" || { echo "HELIUS_API_KEY secret is not set"; exit 1; }
-          printf '%s' "$HELIUS_API_KEY" | npx --yes wrangler@4.176.0 pages secret put HELIUS_API_KEY --project-name lp
+          for name in HELIUS_API_KEY TURNSTILE_SECRET_KEY; do
+            test -n "${!name}" || { echo "$name secret is not set"; exit 1; }
+            printf '%s' "${!name}" | npx --yes wrangler@4.176.0 pages secret put "$name" --project-name lp
+          done
 
       - name: Deploy
         env:
@@ -129,9 +132,12 @@ jobs:
             done <<< "$expected"
             if [ "$missing" = 0 ]; then
               curl -fsS -o /dev/null "https://lp.sandroaugusto.dev/fee-report.json?deploy=$GITHUB_RUN_ID"
-              # The relay is live and refuses a method outside its list (no Helius credit spent).
+              # The relay is live and refuses a method outside its list, before any session
+              # check or Helius call.
               test "$(curl -s -o /dev/null -w '%{http_code}' https://lp.sandroaugusto.dev/rpc)" = 405
               test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{"jsonrpc":"2.0","id":1,"method":"sendTransaction"}' https://lp.sandroaugusto.dev/rpc)" = 403
+              # An allowed read without a session is refused too.
+              test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{"jsonrpc":"2.0","id":1,"method":"getTransaction","params":["x"]}' https://lp.sandroaugusto.dev/rpc)" = 401
               echo "Headers, fee report and relay served."
               exit 0
             fi

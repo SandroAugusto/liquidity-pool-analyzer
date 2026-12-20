@@ -60,14 +60,17 @@ public Orca WBTC/SOL pools); for any other pool the UI says the pool is not trac
 **RPC through the site's relay, or the user's own endpoint.** The public Solana
 endpoints refuse browsers (HTTP 403), so by default the page reads through a relay
 on its own origin: a Cloudflare Pages Function that forwards the four read methods
-the reader uses to Helius with the site's key, kept as a Pages secret. A user may
+the reader uses to Helius with the site's key, kept as a Pages secret, to callers
+holding a session signed after a Cloudflare Turnstile check, under a per-IP rate
+limit. A user may
 paste their own endpoint instead, which skips the relay. The value lives in memory
 for the session only: an endpoint URL can carry an API key, and nothing is written
 to storage.
 
 **No trace of the wallet outside the tab.** The address is never put in the URL
 (path, query or fragment), never stored, never logged to the console; there is no
-analytics, error reporting or third-party script. Error messages are fixed texts: none
+analytics or error reporting, and the one third-party script is Cloudflare
+Turnstile, loaded only for a read through the relay. Error messages are fixed texts: none
 echoes the address or the RPC endpoint, which can carry an API key. The page says
 plainly where the address goes: through the relay, which stores and logs nothing, to
 Helius, or to the user's own endpoint.

@@ -1,3 +1,4 @@
+import type { RpcTransport } from '@solana/kit';
 import { describe, expect, it } from 'vitest';
 
 import type { SolanaHistoryPort, SolanaReadPort } from 'liquidity-pool-analyzer/orca';
@@ -6,9 +7,11 @@ import type { PositionReading } from 'liquidity-pool-analyzer/positions';
 
 import { deposit, reading } from './fixtures';
 import { ReadCancelledError, readWallet } from './reader';
-import type { Progress, ReaderDeps } from './reader';
+import type { Endpoint, Progress, ReaderDeps } from './reader';
 
 const port = {} as SolanaReadPort;
+const OWN: Endpoint = { kind: 'own', url: 'https://rpc.example.invalid' };
+const transport = (() => Promise.resolve(null)) as unknown as RpcTransport;
 
 /** A history with `n` transactions per position, read through the counting port. */
 function historyOf(n: number): SolanaHistoryPort {
@@ -32,6 +35,7 @@ function deps(
   history = historyOf(2),
 ): ReaderDeps {
   return {
+    transportFor: () => transport,
     createPort: () => port,
     createHistoryPort: () => history,
     readPositions: () => Promise.resolve(readings),
@@ -45,7 +49,7 @@ describe('readWallet', () => {
     const b = reading('b', 1100);
     const outcomes = await readWallet(
       'wallet',
-      'https://rpc.example.invalid',
+      OWN,
       {},
       deps([a, b], (_, r) => Promise.resolve([deposit(r)])),
     );
@@ -60,7 +64,7 @@ describe('readWallet', () => {
   it('fails one position only when its history cannot be read', async () => {
     const outcomes = await readWallet(
       'wallet',
-      'https://rpc.example.invalid',
+      OWN,
       {},
       deps([reading('a'), reading('b')], (_, r) =>
         r.source.position === 'a'
@@ -77,16 +81,14 @@ describe('readWallet', () => {
       ...deps([], () => Promise.resolve([])),
       readPositions: () => Promise.reject(new TypeError('fetch failed')),
     };
-    await expect(readWallet('wallet', 'https://rpc.example.invalid', {}, failing)).rejects.toThrow(
-      TypeError,
-    );
+    await expect(readWallet('wallet', OWN, {}, failing)).rejects.toThrow(TypeError);
   });
 
   it('reports the transactions read out of those listed', async () => {
     const seen: Progress[] = [];
     await readWallet(
       'wallet',
-      'https://rpc.example.invalid',
+      OWN,
       { onProgress: (p) => seen.push(p) },
       deps([reading('a')], async (history, r) => {
         const page = await history.getSignatures(r.source.position);
@@ -110,7 +112,7 @@ describe('readWallet', () => {
     const controller = new AbortController();
     const read = readWallet(
       'wallet',
-      'https://rpc.example.invalid',
+      OWN,
       { signal: controller.signal },
       deps([reading('a'), reading('b')], async (history, r) => {
         controller.abort();
@@ -119,5 +121,31 @@ describe('readWallet', () => {
       }),
     );
     await expect(read).rejects.toThrow(ReadCancelledError);
+  });
+
+  it('builds one transport for the endpoint and gives it to both ports', async () => {
+    const seen: unknown[] = [];
+    const base = deps([reading('a')], (_, r) => Promise.resolve([deposit(r)]));
+    await readWallet(
+      'wallet',
+      OWN,
+      {},
+      {
+        ...base,
+        transportFor: (endpoint) => {
+          seen.push(endpoint);
+          return transport;
+        },
+        createPort: (t) => {
+          seen.push(t === transport ? 'port' : 'other');
+          return port;
+        },
+        createHistoryPort: (t) => {
+          seen.push(t === transport ? 'history' : 'other');
+          return historyOf(1);
+        },
+      },
+    );
+    expect(seen).toEqual([OWN, 'port', 'history']);
   });
 });
