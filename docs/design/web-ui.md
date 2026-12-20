@@ -141,14 +141,15 @@ covering one volatility regime.
 
 ## Errors
 
-| Cause                                    | Message                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------ |
-| Invalid address                          | "Not a Solana address."                                                        |
-| HTTP 429 or a network error from the RPC | "The endpoint refused or did not answer. Try again, or use your own endpoint." |
-| `UnsupportedPositionError`               | "This position type is not supported yet."                                     |
-| `UnsupportedHistoryError`                | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."         |
-| `InvalidTransactionError`                | "The history could not be read completely, so no result is shown."             |
-| Any other error                          | "Unexpected error." and the error's name                                       |
+| Cause                                                                                      | Message                                                                                                           |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Invalid address                                                                            | "Not a Solana address."                                                                                           |
+| An HTTP error from the RPC                                                                 | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`) |
+| No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error           |
+| `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                        |
+| `UnsupportedHistoryError`                                                                  | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."                                            |
+| `InvalidTransactionError`                                                                  | "The history could not be read completely, so no result is shown."                                                |
+| Any other error                                                                            | "Unexpected error." and the error's name                                                                          |
 
 | `AmbiguousQuoteError` | "A position is in a pair with no known quote token; not supported yet." |
 | `EventMismatchError`, `InconsistentReadError` | "The position changed while it was being read. Read again." |

@@ -21,9 +21,27 @@ describe('messageFor', () => {
       message: `Too Many Requests from ${SECRET_URL}`,
       statusCode: 429,
     });
-    expect(messageFor(http)).toEqual({ message: ENDPOINT_MESSAGE });
-    expect(messageFor(new TypeError(`fetch failed: ${SECRET_URL}`))).toEqual({
-      message: ENDPOINT_MESSAGE,
+    expect(messageFor(http)).toEqual({ message: ENDPOINT_MESSAGE, detail: 'HTTP 429' });
+    for (const text of [
+      'Failed to fetch',
+      'NetworkError when attempting to fetch resource.',
+      'Load failed',
+      'fetch failed',
+    ]) {
+      expect(messageFor(new TypeError(text))).toEqual({
+        message: ENDPOINT_MESSAGE,
+        detail: 'no answer the browser could read',
+      });
+    }
+  });
+
+  it('does not take a TypeError from the page itself for an endpoint failure', () => {
+    // A bug, not the network; its message may still carry the endpoint, so only the name shows.
+    expect(
+      messageFor(new TypeError(`Cannot read properties of undefined (${SECRET_URL})`)),
+    ).toEqual({
+      message: 'Unexpected error.',
+      detail: 'TypeError',
     });
   });
 
