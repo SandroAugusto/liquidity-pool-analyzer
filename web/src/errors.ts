@@ -10,10 +10,22 @@ import { SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, isSolanaError } from '@solana/
 export const ENDPOINT_MESSAGE =
   'The endpoint refused or did not answer. Try again, or use your own endpoint.';
 
+/**
+ * What fetch throws, by browser, when a request gets no answer it may read: the
+ * endpoint is down, or the browser blocked the response (CORS). These texts
+ * carry no URL; matching them keeps a TypeError from the page's own code from
+ * passing for an endpoint failure.
+ */
+const NETWORK_FAILURES =
+  /^(Failed to fetch|NetworkError when attempting to fetch resource\.|Load failed|fetch failed)$/;
+
 export function messageFor(error: unknown): { readonly message: string; readonly detail?: string } {
-  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) || error instanceof TypeError) {
-    // TypeError: what fetch throws when the request never got an answer.
-    return { message: ENDPOINT_MESSAGE };
+  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
+    // The status code is a number: safe to show, and it tells 403 from 429.
+    return { message: ENDPOINT_MESSAGE, detail: `HTTP ${String(error.context.statusCode)}` };
+  }
+  if (error instanceof TypeError && NETWORK_FAILURES.test(error.message)) {
+    return { message: ENDPOINT_MESSAGE, detail: 'no answer the browser could read' };
   }
   const name = error instanceof Error ? error.name : '';
   switch (name) {
