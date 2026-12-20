@@ -108,32 +108,59 @@ export function PositionCard({ outcome, tracked }: PositionCardProps): JSX.Eleme
           ))}
         </div>
       </div>
+      <table className="sum num">
+        <caption className="sr-only">How the result against hold adds up</caption>
+        <tbody>
+          <tr>
+            <th scope="row">Position value</th>
+            <td>
+              {amount(result.positionValueInQuote)} {quote}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">+ Fees owed</th>
+            <td>
+              {amount(result.feesOwedValueInQuote)} {quote}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">+ Fees collected, not reinvested</th>
+            <td>
+              {amount(result.collectedNotReinvestedValueInQuote)} {quote}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">− Hold value</th>
+            <td>
+              {amount(result.holdValueInQuote)} {quote}
+            </td>
+          </tr>
+          <tr className="sum-total">
+            <th scope="row">= Result against hold</th>
+            <td className={tone(result.resultInQuote)}>
+              {signedAmount(result.resultInQuote)} {quote}
+            </td>
+          </tr>
+        </tbody>
+      </table>
       <dl className="figures num">
         <div>
-          <dt>Position value</dt>
-          <dd>
-            {amount(result.positionValueInQuote)} {quote}
-          </dd>
-        </div>
-        <div>
-          <dt>Hold value</dt>
-          <dd>
-            {amount(result.holdValueInQuote)} {quote}
-          </dd>
-        </div>
-        <div>
-          <dt>Fees earned</dt>
+          <dt>Of which fees earned</dt>
           <dd>
             {signedAmount(result.feesEarnedInQuote)} {quote}
           </dd>
         </div>
         <div>
-          <dt>Divergence residual</dt>
+          <dt>Of which divergence</dt>
           <dd className={tone(result.divergenceResidualInQuote)}>
             {signedAmount(result.divergenceResidualInQuote)} {quote}
           </dd>
         </div>
       </dl>
+      <p className="muted small">
+        Fees earned counts every collection, including fees put back into the position, which are
+        already inside its value.
+      </p>
       <div className="provenance-row muted small">
         <p className="provenance num">
           Slot {slot(result.slot)} · {result.eventCount}{' '}

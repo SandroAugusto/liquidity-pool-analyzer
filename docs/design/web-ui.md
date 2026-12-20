@@ -55,9 +55,12 @@ percentages only here, at presentation.
 - Pair (base / quote symbols or mints), pool fee.
 - Range: lower and upper bound, current price, whether the price is in range, and the
   distance from the current price to each bound as a fraction of the current price.
-- Value of the position, value of the hold baseline, **result against hold** (quote
-  units and fraction of the hold value).
-- Fees earned (owed plus collected) and the divergence residual.
+- **Result against hold** (quote units and fraction of the hold value), with every
+  term of it on the card so the reader can add it up: value of the position, plus
+  fees owed, plus fees collected and not reinvested, minus the value of the hold
+  baseline.
+- Fees earned (owed plus every collection, reinvested ones included) and the
+  divergence residual, as the split of that result.
 - Provenance: the slot the state was read at, the time of the read, and how many
   history events were found.
 
