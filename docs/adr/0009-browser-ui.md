@@ -57,16 +57,23 @@ computes it and ships it as a static JSON file. The browser fetches nothing from
 GitHub or Coinbase. It covers only the pools the snapshot workflow records (the
 public Orca WBTC/SOL pools); for any other pool the UI says the pool is not tracked.
 
-**RPC endpoint chosen by the user.** A field for the user's own endpoint, with the
-public mainnet endpoint as the default. The value lives in memory for the session
-only: an endpoint URL can carry an API key, and nothing is written to storage.
+**RPC through the site's relay, or the user's own endpoint.** The public Solana
+endpoints refuse browsers (HTTP 403), so by default the page reads through a relay
+on its own origin: a Cloudflare Pages Function that forwards the four read methods
+the reader uses to Helius with the site's key, kept as a Pages secret, to callers
+holding a session signed after a Cloudflare Turnstile check, under a per-IP rate
+limit. A user may
+paste their own endpoint instead, which skips the relay. The value lives in memory
+for the session only: an endpoint URL can carry an API key, and nothing is written
+to storage.
 
 **No trace of the wallet outside the tab.** The address is never put in the URL
 (path, query or fragment), never stored, never logged to the console; there is no
-analytics, error reporting or third-party script. Error messages are fixed texts: none
+analytics or error reporting, and the one third-party script is Cloudflare
+Turnstile, loaded only for a read through the relay. Error messages are fixed texts: none
 echoes the address or the RPC endpoint, which can carry an API key. The page says
-plainly that the address is sent to the RPC endpoint the user chose, and to no one
-else.
+plainly where the address goes: through the relay, which stores and logs nothing, to
+Helius, or to the user's own endpoint.
 
 **Security headers set by the host**, from a `_headers` file in the build output:
 a Content Security Policy that limits scripts to the same origin (plus
@@ -93,7 +100,9 @@ branch, and no third-party app gets read access to the repository.
 - Users trust the publisher on every load: whoever controls the repository or its
   workflows can change the code that reads their address. The README states this
   and documents running the UI locally from a tagged release.
-- The public endpoint rate-limits: history needs one `getTransaction` per
+- The relay puts the site in the path of every default read: the address passes
+  through a Function the publisher controls, and the site's Helius quota is shared
+  by every reader. Free tiers rate-limit, and history needs one `getTransaction` per
   transaction that touched a position. The UI shows progress and fails explicitly;
   it never shows a figure computed from a partial history.
 - New dependencies of `web/`: `react`, `react-dom` and `@solana/kit` (the same

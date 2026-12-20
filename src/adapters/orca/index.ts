@@ -5,12 +5,12 @@ export { DEFAULT_QUOTE_PREFERENCE, readPositions } from './read-positions.js';
 export type { ReadPositionsOptions } from './read-positions.js';
 export { FixtureMismatchError, recordingPort, replayPort } from './fixture.js';
 export type { Fixture } from './fixture.js';
-export { createRpcPort } from './rpc.js';
+export { createRpcPort, createRpcPortFromTransport } from './rpc.js';
 export type { RawAccount, SolanaReadPort } from './port.js';
 export { FEE_TIER_INDEXES, readPools, whirlpoolAddressesForPair } from './read-pools.js';
 export { readCollects } from './read-collects.js';
 export { readPositionEvents } from './read-position-events.js';
-export { createRpcHistoryPort } from './history-rpc.js';
+export { createRpcHistoryPort, createRpcHistoryPortFromTransport } from './history-rpc.js';
 export { MAX_SIGNATURES_PER_CALL } from './history-port.js';
 export type {
   RawInstruction,

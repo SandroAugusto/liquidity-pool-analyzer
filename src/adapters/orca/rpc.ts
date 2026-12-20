@@ -28,7 +28,10 @@ export function createRpcPort(url: string): SolanaReadPort {
   return portFromRpc(createSolanaRpc(url));
 }
 
-/** A port over a custom transport. For tests: exercises the real RPC client offline. */
+/**
+ * A port over a custom transport: the browser UI's paced, session-carrying
+ * transport, and tests that exercise the real RPC client offline.
+ */
 export function createRpcPortFromTransport(transport: RpcTransport): SolanaReadPort {
   return portFromRpc(createSolanaRpcFromTransport(transport));
 }

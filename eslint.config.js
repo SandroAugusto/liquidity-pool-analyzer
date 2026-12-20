@@ -170,7 +170,7 @@ export default tseslint.config(
   {
     // The browser UI (ADR-0009) reaches the library only through its package
     // exports, and imports nothing dynamically.
-    files: ['web/src/**/*.{ts,tsx}'],
+    files: ['web/src/**/*.{ts,tsx}', 'web/functions/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -10,6 +10,10 @@ import { SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, isSolanaError } from '@solana/
 export const ENDPOINT_MESSAGE =
   'The endpoint refused or did not answer. Try again, or use your own endpoint.';
 
+/** The public Solana endpoints answer 403 to any request they take for a browser's. */
+export const FORBIDDEN_MESSAGE =
+  'The endpoint refused requests from this page. Public endpoints refuse browsers; use your own, or check its allowed domains.';
+
 /**
  * What fetch throws, by browser, when a request gets no answer it may read: the
  * endpoint is down, or the browser blocked the response (CORS). These texts
@@ -22,7 +26,11 @@ const NETWORK_FAILURES =
 export function messageFor(error: unknown): { readonly message: string; readonly detail?: string } {
   if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
     // The status code is a number: safe to show, and it tells 403 from 429.
-    return { message: ENDPOINT_MESSAGE, detail: `HTTP ${String(error.context.statusCode)}` };
+    const status = error.context.statusCode;
+    return {
+      message: status === 403 ? FORBIDDEN_MESSAGE : ENDPOINT_MESSAGE,
+      detail: `HTTP ${String(status)}`,
+    };
   }
   if (error instanceof TypeError && NETWORK_FAILURES.test(error.message)) {
     return { message: ENDPOINT_MESSAGE, detail: 'no answer the browser could read' };
@@ -42,6 +50,10 @@ export function messageFor(error: unknown): { readonly message: string; readonly
             : 'This position’s history is not supported yet.',
       };
     }
+    case 'ChallengeError':
+      return {
+        message: 'The anti-bot check could not be completed. Reload the page and try again.',
+      };
     case 'InvalidTransactionError':
       return { message: 'The history could not be read completely, so no result is shown.' };
     case 'EventMismatchError':

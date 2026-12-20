@@ -8,9 +8,7 @@ import type { FeeReportState, LoadFeeReport } from './feeReport';
 import { FeeReportSection } from './FeeReportSection';
 import { PositionCard } from './PositionCard';
 import { ReadCancelledError, readWallet } from './reader';
-import type { PositionOutcome, Progress } from './reader';
-
-export const DEFAULT_RPC_URL = 'https://api.mainnet-beta.solana.com';
+import type { Endpoint, PositionOutcome, Progress } from './reader';
 
 type ReadState =
   | { readonly kind: 'idle' }
@@ -28,10 +26,17 @@ export interface AppProps {
 export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps): JSX.Element {
   // Held in component state only: never in the URL, storage or the console.
   const [address, setAddress] = useState('');
-  const [rpcUrl, setRpcUrl] = useState(DEFAULT_RPC_URL);
+  const [rpcUrl, setRpcUrl] = useState('');
   const [fieldError, setFieldError] = useState<{ address?: string; rpcUrl?: string }>({});
   const [state, setState] = useState<ReadState>({ kind: 'idle' });
   const running = useRef<AbortController | null>(null);
+  const challengeRef = useRef<HTMLDivElement | null>(null);
+  const challengeSlot = (): HTMLElement => {
+    if (challengeRef.current === null) {
+      throw new Error('The challenge slot is not mounted');
+    }
+    return challengeRef.current;
+  };
   const [report, setReport] = useState<FeeReportState>({ kind: 'loading' });
 
   useEffect(() => {
@@ -72,7 +77,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     if (!isAddress(wallet)) {
       errors.address = 'Not a Solana address.';
     }
-    if (!isHttpsUrl(endpoint)) {
+    if (endpoint !== '' && !isHttpsUrl(endpoint)) {
       errors.rpcUrl = 'The endpoint must be an https:// address.';
     }
     setFieldError(errors);
@@ -84,7 +89,11 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     const controller = new AbortController();
     running.current = controller;
     setState({ kind: 'reading', progress: null });
-    read(wallet, endpoint, {
+    const target: Endpoint =
+      endpoint === ''
+        ? { kind: 'relay', url: relayUrl(), challenge: () => challengeSlot() }
+        : { kind: 'own', url: endpoint };
+    read(wallet, target, {
       signal: controller.signal,
       onProgress: (progress) => {
         if (!controller.signal.aborted) {
@@ -122,9 +131,9 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
         <h1>Is your position beating hold?</h1>
         <p className="lead">
           Paste a Solana address to compare each open Orca position with simply holding the tokens
-          it was funded with, in the pool’s own price. Everything runs in this tab: the address
-          leaves it only in requests to the RPC endpoint you choose, the public mainnet endpoint by
-          default.
+          it was funded with, in the pool’s own price. The calculation runs in this tab. The address
+          leaves it only in RPC requests: through this site’s relay, which forwards them to Helius
+          and keeps nothing, or straight to your own endpoint if you paste one.
         </p>
       </header>
 
@@ -150,11 +159,12 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
           )}
         </div>
         <div className="field field-rpc">
-          <label htmlFor="rpc">RPC endpoint</label>
+          <label htmlFor="rpc">Your RPC endpoint (optional)</label>
           <input
             id="rpc"
             className="num"
             value={rpcUrl}
+            placeholder="Leave empty to use this site's relay"
             onChange={(event) => {
               setRpcUrl(event.target.value);
             }}
@@ -172,9 +182,10 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
         <button type="submit" className="primary" disabled={state.kind === 'reading'}>
           Read
         </button>
+        <div ref={challengeRef} className="challenge" />
         <p className="form-note">
-          The public endpoint limits how fast history can be read. A personal endpoint (free tiers
-          exist) avoids that. Neither value is saved.
+          With your own endpoint the relay is skipped. Public Solana endpoints refuse browsers, so
+          it needs a key (free tiers exist). Neither value is saved.
         </p>
       </form>
 
@@ -283,6 +294,11 @@ function Results({
       </div>
     </>
   );
+}
+
+/** The site's relay (web/functions/rpc.ts), on the page's own origin. */
+export function relayUrl(origin: string = window.location.origin): string {
+  return new URL('/rpc', origin).href;
 }
 
 function isHttpsUrl(value: string): boolean {

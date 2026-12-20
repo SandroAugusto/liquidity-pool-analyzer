@@ -1,16 +1,17 @@
 /**
  * Reads every open position of a wallet and its result against holding
  * (docs/design/web-ui.md). Positions are read first, in one go; then each
- * position's history, one at a time so a public endpoint is not flooded.
+ * position's history, one at a time, paced by the transport.
  *
  * An error while finding positions fails the whole read. An error while
  * reading one position's history, or computing its result, fails that
  * position only.
  */
 
+import type { RpcTransport } from '@solana/kit';
 import {
-  createRpcHistoryPort,
-  createRpcPort,
+  createRpcHistoryPortFromTransport,
+  createRpcPortFromTransport,
   readPositionEvents,
   readPositions,
 } from 'liquidity-pool-analyzer/orca';
@@ -18,6 +19,10 @@ import type { SolanaHistoryPort, SolanaReadPort } from 'liquidity-pool-analyzer/
 import type { PositionEvent, PositionReading } from 'liquidity-pool-analyzer/positions';
 import { resultAgainstHold } from 'liquidity-pool-analyzer/report';
 import type { ResultAgainstHold } from 'liquidity-pool-analyzer/report';
+
+import { relaySession } from './relay-session';
+import { pacedTransport } from './transport';
+import { turnstileToken } from './turnstile';
 
 export type PositionOutcome =
   | { readonly reading: PositionReading; readonly result: ResultAgainstHold }
@@ -34,9 +39,15 @@ export interface Progress {
   readonly transactionsListed: number;
 }
 
+/** Where the reads go: the site's relay, or the reader's own endpoint. */
+export type Endpoint =
+  | { readonly kind: 'relay'; readonly url: string; readonly challenge: () => HTMLElement }
+  | { readonly kind: 'own'; readonly url: string };
+
 export interface ReaderDeps {
-  readonly createPort: (rpcUrl: string) => SolanaReadPort;
-  readonly createHistoryPort: (rpcUrl: string) => SolanaHistoryPort;
+  readonly transportFor: (endpoint: Endpoint) => RpcTransport;
+  readonly createPort: (transport: RpcTransport) => SolanaReadPort;
+  readonly createHistoryPort: (transport: RpcTransport) => SolanaHistoryPort;
   readonly readPositions: (
     port: SolanaReadPort,
     wallet: string,
@@ -47,9 +58,21 @@ export interface ReaderDeps {
   ) => Promise<readonly PositionEvent[]>;
 }
 
+function liveTransport(endpoint: Endpoint): RpcTransport {
+  if (endpoint.kind === 'own') {
+    return pacedTransport({ url: () => Promise.resolve(endpoint.url) });
+  }
+  const session = relaySession({
+    relayUrl: endpoint.url,
+    getToken: () => turnstileToken(endpoint.challenge()),
+  });
+  return pacedTransport({ url: session.url, onUnauthorized: session.refresh });
+}
+
 export const LIVE_DEPS: ReaderDeps = {
-  createPort: createRpcPort,
-  createHistoryPort: createRpcHistoryPort,
+  transportFor: liveTransport,
+  createPort: createRpcPortFromTransport,
+  createHistoryPort: createRpcHistoryPortFromTransport,
   readPositions: (port, wallet) => readPositions(port, wallet),
   readPositionEvents,
 };
@@ -69,7 +92,7 @@ export class ReadCancelledError extends Error {
 
 export async function readWallet(
   wallet: string,
-  rpcUrl: string,
+  endpoint: Endpoint,
   options: ReadOptions = {},
   deps: ReaderDeps = LIVE_DEPS,
 ): Promise<readonly PositionOutcome[]> {
@@ -88,10 +111,11 @@ export async function readWallet(
     transactionsListed: 0,
   });
   checkCancelled();
-  const readings = await deps.readPositions(deps.createPort(rpcUrl), wallet);
+  const transport = deps.transportFor(endpoint);
+  const readings = await deps.readPositions(deps.createPort(transport), wallet);
   checkCancelled();
 
-  const history = deps.createHistoryPort(rpcUrl);
+  const history = deps.createHistoryPort(transport);
   const outcomes: PositionOutcome[] = [];
   for (const [index, reading] of readings.entries()) {
     let listed = 0;

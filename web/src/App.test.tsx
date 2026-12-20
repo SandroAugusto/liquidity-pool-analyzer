@@ -17,11 +17,12 @@ type Read = typeof readWallet;
 const NO_REPORT: LoadFeeReport = () => Promise.resolve(null);
 const REPORT: LoadFeeReport = () => Promise.resolve(feeReport());
 
-function fill(address: string, rpc?: string): void {
+const RPC = 'https://rpc.example.invalid/?api-key=fake';
+const ENDPOINT = 'Your RPC endpoint (optional)';
+
+function fill(address: string, rpc: string = RPC): void {
   fireEvent.change(screen.getByLabelText('Solana address'), { target: { value: address } });
-  if (rpc !== undefined) {
-    fireEvent.change(screen.getByLabelText('RPC endpoint'), { target: { value: rpc } });
-  }
+  fireEvent.change(screen.getByLabelText(ENDPOINT), { target: { value: rpc } });
   fireEvent.click(screen.getByRole('button', { name: 'Read' }));
 }
 
@@ -49,6 +50,20 @@ describe('App', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it('reads through the relay on the page origin when no endpoint is given', async () => {
+    const read = vi.fn<Read>(() => Promise.resolve([]));
+    render(<App loadReport={NO_REPORT} read={read} />);
+    expect(screen.getByLabelText<HTMLInputElement>(ENDPOINT).value).toBe('');
+    fill(ADDRESS, '');
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith(
+        ADDRESS,
+        expect.objectContaining({ kind: 'relay', url: `${window.location.origin}/rpc` }),
+        expect.anything(),
+      );
+    });
+  });
+
   it('refuses an endpoint that is not https', () => {
     const read = vi.fn<Read>();
     render(<App loadReport={NO_REPORT} read={read} />);
@@ -74,7 +89,7 @@ describe('App', () => {
     expect(screen.getByText(/1 history event$/)).toBeDefined();
     expect(read).toHaveBeenCalledWith(
       ADDRESS,
-      'https://api.mainnet-beta.solana.com',
+      { kind: 'own', url: RPC },
       expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
     );
   });

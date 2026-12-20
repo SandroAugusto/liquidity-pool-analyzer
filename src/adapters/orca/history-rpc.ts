@@ -50,7 +50,10 @@ export function createRpcHistoryPort(url: string): SolanaHistoryPort {
   return historyPortFromRpc(createSolanaRpc(url));
 }
 
-/** A history port over a custom transport. For tests: exercises the real RPC client offline. */
+/**
+ * A history port over a custom transport: the browser UI's paced, session-carrying
+ * transport, and tests that exercise the real RPC client offline.
+ */
 export function createRpcHistoryPortFromTransport(transport: RpcTransport): SolanaHistoryPort {
   return historyPortFromRpc(createSolanaRpcFromTransport(transport));
 }

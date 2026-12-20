@@ -28,13 +28,13 @@ document is the specification the implementation PRs are reviewed against.
 One page, no routing, in system fonts: the page loads nothing from another host.
 
 1. **What this is.** Two sentences: the question it answers, that it is read-only
-   and runs in the browser, and that the address leaves the tab only in requests to
-   the RPC endpoint the user chose: the public mainnet endpoint by default, or the provider of a personal one.
+   and runs in the browser, and that the address leaves the tab only in RPC
+   requests: through the site's relay to Helius, or to the user's own endpoint.
 2. **Form.**
    - Solana address. Validated as a base58 32-byte address with `@solana/kit`'s
      `isAddress` before any request.
-   - RPC endpoint, prefilled with the public mainnet endpoint, with a note that a
-     personal endpoint (free tiers exist) avoids rate limits. Must be `https:`.
+   - RPC endpoint, optional. Empty, the read goes through the site's relay (below).
+     A pasted endpoint must be `https:` and is called directly, skipping the relay.
    - "Read" button. Disabled while a read is running.
 3. **Progress.** "Reading positions…", then "Reading history: n of N transactions"
    per position. A read can be cancelled; a cancelled read shows nothing.
@@ -139,17 +139,58 @@ any other pool shows "This pool is not tracked for fees against divergence". Cav
 stated with the table: a driftless price, hours out of range ignored, and a few weeks
 covering one volatility regime.
 
+## RPC relay
+
+The public Solana endpoints refuse browsers: on the first deploy,
+`api.mainnet-beta.solana.com`, `api.mainnet.solana.com` and
+`solana-rpc.publicnode.com` answered HTTP 403, Ankr asked for a key and dRPC answered
+that Solana is not on its free plan. So the page reads through a relay on its own
+origin, a Cloudflare Pages Function at `/rpc` (`web/functions/rpc.ts`):
+
+- **Forwarding.** One JSON-RPC request per call goes to Helius with the site's key,
+  read from the Pages secret `HELIUS_API_KEY`. The key never reaches the browser,
+  the artifact or the repository; the deploy copies it from the GitHub secret of the
+  same name. The upstream answer and its status pass through with
+  `cache-control: no-store`. Nothing is stored or logged.
+- **Methods.** Only the four the reader calls: `getTokenAccountsByOwner`,
+  `getMultipleAccounts` (at most 100 accounts), `getSignaturesForAddress` (at most
+  1000 a page) and `getTransaction`. Any other method, a batch, a body over 32 KB,
+  larger parameters or an HTTP method other than POST is refused before Helius is
+  called: the relay cannot send transactions or serve as a general RPC.
+- **Sessions.** A read needs a session. On the first read through the relay the page
+  loads Cloudflare Turnstile (managed mode: a checkbox only when Cloudflare is
+  unsure) and sends its token as the method `lp_session`. The relay checks the token
+  with Cloudflare's siteverify (one use, five minutes, hostname
+  `lp.sandroaugusto.dev`) and answers `<expiry>.<HMAC-SHA256 of expiry and caller IP>`,
+  valid for ten minutes. The HMAC key is derived from the Pages secret
+  `TURNSTILE_SECRET_KEY`. Reads carry the session in the `s` query parameter, on the
+  page's own origin; a missing, expired, forged or other-IP session gets HTTP 401,
+  and the page starts a new session once and resends.
+- **Rate limit.** A Cloudflare rate limiting rule (the one the Free plan includes)
+  blocks an IP for 10 seconds after 50 requests in 10 seconds to `/rpc`. The page
+  paces its own requests at 4 a second and retries a 429 after 1, 2 and 4 seconds,
+  so one reader stays under both this rule and Helius's 10 requests a second.
+- **Cost.** The Helius free plan (1M credits a month, 10 requests a second, about one
+  credit per call), the Workers free plan (100,000 requests a day, shared with Pages
+  Functions) and Turnstile are free. Past a quota the relay answers an error until it
+  resets; nothing is billed while neither account has a payment method.
+- **What remains.** An attacker with many IPs who solves Turnstile at scale can still
+  spend the monthly Helius quota; the relay then fails until the month resets, and a
+  reader can paste their own endpoint meanwhile.
+
 ## Errors
 
-| Cause                                                                                      | Message                                                                                                           |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Invalid address                                                                            | "Not a Solana address."                                                                                           |
-| An HTTP error from the RPC                                                                 | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`) |
-| No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error           |
-| `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                        |
-| `UnsupportedHistoryError`                                                                  | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."                                            |
-| `InvalidTransactionError`                                                                  | "The history could not be read completely, so no result is shown."                                                |
-| Any other error                                                                            | "Unexpected error." and the error's name                                                                          |
+| Cause                                                                                      | Message                                                                                                                                        |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid address                                                                            | "Not a Solana address."                                                                                                                        |
+| HTTP 403 from the RPC                                                                      | "The endpoint refused requests from this page. Public endpoints refuse browsers; use your own, or check its allowed domains.", with `HTTP 403` |
+| The Turnstile check could not be completed (`ChallengeError`)                              | "The anti-bot check could not be completed. Reload the page and try again."                                                                    |
+| Any other HTTP error from the RPC                                                          | "The endpoint refused or did not answer. Try again, or use your own endpoint.", with the status code (`HTTP 429`)                              |
+| No answer the browser could read (down, or blocked by CORS): fetch's own `TypeError` texts | The same message, with "no answer the browser could read"; any other `TypeError` is an unexpected error                                        |
+| `UnsupportedPositionError`                                                                 | "This position type is not supported yet."                                                                                                     |
+| `UnsupportedHistoryError`                                                                  | The error's reason, e.g. "Liquidity was withdrawn; not supported yet."                                                                         |
+| `InvalidTransactionError`                                                                  | "The history could not be read completely, so no result is shown."                                                                             |
+| Any other error                                                                            | "Unexpected error." and the error's name                                                                                                       |
 
 | `AmbiguousQuoteError` | "A position is in a pair with no known quote token; not supported yet." |
 | `EventMismatchError`, `InconsistentReadError` | "The position changed while it was being read. Read again." |
@@ -182,7 +223,10 @@ place of the results.
 
 - Error messages are the fixed texts in "Errors". The "any other error" row shows the
   error's `name`, never its `message`, which can contain the endpoint URL.
-- No third-party script, font or image. No analytics, no error reporting.
+- One third-party script: Cloudflare Turnstile, from `challenges.cloudflare.com`,
+  loaded only when a read goes through the relay (the CSP allows that host in
+  `script-src` and `frame-src`). No other script, font or image from another host;
+  no analytics, no error reporting.
 - The privacy guard (`scripts/check-no-fixtures.mjs`) and the "No private position
   data" rule apply to `web/` unchanged: tests use the synthetic chain only.
 
