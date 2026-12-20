@@ -28,15 +28,13 @@ document is the specification the implementation PRs are reviewed against.
 One page, no routing, in system fonts: the page loads nothing from another host.
 
 1. **What this is.** Two sentences: the question it answers, that it is read-only
-   and runs in the browser, and that the address leaves the tab only in requests to
-   the RPC endpoint the user chose.
+   and runs in the browser, and that the address leaves the tab only in RPC
+   requests: through the site's relay to Helius, or to the user's own endpoint.
 2. **Form.**
    - Solana address. Validated as a base58 32-byte address with `@solana/kit`'s
      `isAddress` before any request.
-   - RPC endpoint, empty and required, with a note that the public Solana endpoints
-     refuse browsers and that free tiers exist. Must be `https:`. The public mainnet
-     endpoint answers HTTP 403 to requests it takes for a browser's (found on the
-     first deploy), so there is no default.
+   - RPC endpoint, optional. Empty, the read goes through the site's relay (below).
+     A pasted endpoint must be `https:` and is called directly, skipping the relay.
    - "Read" button. Disabled while a read is running.
 3. **Progress.** "Reading positions…", then "Reading history: n of N transactions"
    per position. A read can be cancelled; a cancelled read shows nothing.
@@ -140,6 +138,32 @@ widths. The card of a position in a tracked pool links to that table; a position
 any other pool shows "This pool is not tracked for fees against divergence". Caveats
 stated with the table: a driftless price, hours out of range ignored, and a few weeks
 covering one volatility regime.
+
+## RPC relay
+
+The public Solana endpoints refuse browsers: on the first deploy,
+`api.mainnet-beta.solana.com`, `api.mainnet.solana.com` and
+`solana-rpc.publicnode.com` answered HTTP 403, Ankr asked for a key and dRPC answered
+that Solana is not on its free plan. So the page reads through a relay on its own
+origin, a Cloudflare Pages Function at `/rpc` (`web/functions/rpc.ts`):
+
+- It forwards one JSON-RPC request to Helius with the site's key, read from the
+  Pages project secret `HELIUS_API_KEY`. The key never reaches the browser, the
+  artifact or the repository; the deploy workflow copies it from the GitHub secret
+  of the same name.
+- Only the four methods the reader calls pass: `getTokenAccountsByOwner`,
+  `getMultipleAccounts`, `getSignaturesForAddress` and `getTransaction`. Any other
+  method, a batch, a body over 32 KB or an HTTP method other than POST is refused
+  before Helius is called, so the relay cannot be used to send transactions or as a
+  general RPC.
+- It stores and logs nothing; the upstream answer, status included, is passed
+  through with `cache-control: no-store`.
+- Cost: the Helius free plan (1M credits a month, 10 requests a second, about one
+  credit per call) and the Workers free plan (100,000 requests a day, shared with
+  Pages Functions). Past either limit the relay answers an error until the quota
+  resets; nothing is billed while neither account has a payment method.
+- The 10 requests a second are shared by every reader. The reader calls one
+  request at a time, so concurrent readers slow each other down rather than fail.
 
 ## Errors
 

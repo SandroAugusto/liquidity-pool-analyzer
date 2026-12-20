@@ -65,11 +65,15 @@ jobs:
           test -s web/dist/index.html
           test -s web/dist/_headers
           test -s web/dist/fee-report.json
+          test -s web/functions/rpc.ts
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: site
-          path: web/dist
+          # Uploaded from their common parent: the artifact holds dist/ and functions/.
+          path: |
+            web/dist
+            web/functions
           if-no-files-found: error
           retention-days: 3
 
@@ -84,16 +88,29 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: site
-          path: dist
+          path: site
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
+      # The relay's key goes from the GitHub secret straight into the Pages project's
+      # secrets; it never reaches the artifact or the browser.
+      - name: Set the relay key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
+        run: |
+          test -n "$HELIUS_API_KEY" || { echo "HELIUS_API_KEY secret is not set"; exit 1; }
+          printf '%s' "$HELIUS_API_KEY" | npx --yes wrangler@4.176.0 pages secret put HELIUS_API_KEY --project-name lp
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # Run from the folder that holds functions/: wrangler deploys them with the files.
+        working-directory: site
         run: >
           npx --yes wrangler@4.176.0 pages deploy dist
           --project-name lp --branch main --commit-hash "$GITHUB_SHA"
@@ -103,7 +120,7 @@ jobs:
       - name: Check the served headers
         run: |
           url="https://lp.sandroaugusto.dev/?deploy=$GITHUB_RUN_ID"
-          expected=$(grep -E '^  [A-Za-z-]+: ' dist/_headers | sed 's/^  //')
+          expected=$(grep -E '^  [A-Za-z-]+: ' site/dist/_headers | sed 's/^  //')
           for attempt in 1 2 3 4 5 6 7 8; do
             served=$(curl -fsS -D - -o /dev/null "$url" | tr -d '\r')
             missing=0
@@ -112,7 +129,10 @@ jobs:
             done <<< "$expected"
             if [ "$missing" = 0 ]; then
               curl -fsS -o /dev/null "https://lp.sandroaugusto.dev/fee-report.json?deploy=$GITHUB_RUN_ID"
-              echo "Headers and fee report served."
+              # The relay is live and refuses a method outside its list (no Helius credit spent).
+              test "$(curl -s -o /dev/null -w '%{http_code}' https://lp.sandroaugusto.dev/rpc)" = 405
+              test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d '{"jsonrpc":"2.0","id":1,"method":"sendTransaction"}' https://lp.sandroaugusto.dev/rpc)" = 403
+              echo "Headers, fee report and relay served."
               exit 0
             fi
             sleep 15

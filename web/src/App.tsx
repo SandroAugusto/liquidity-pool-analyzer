@@ -70,9 +70,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     if (!isAddress(wallet)) {
       errors.address = 'Not a Solana address.';
     }
-    if (endpoint === '') {
-      errors.rpcUrl = 'Paste the address of your RPC endpoint.';
-    } else if (!isHttpsUrl(endpoint)) {
+    if (endpoint !== '' && !isHttpsUrl(endpoint)) {
       errors.rpcUrl = 'The endpoint must be an https:// address.';
     }
     setFieldError(errors);
@@ -84,7 +82,7 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
     const controller = new AbortController();
     running.current = controller;
     setState({ kind: 'reading', progress: null });
-    read(wallet, endpoint, {
+    read(wallet, endpoint === '' ? relayUrl() : endpoint, {
       signal: controller.signal,
       onProgress: (progress) => {
         if (!controller.signal.aborted) {
@@ -122,8 +120,9 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
         <h1>Is your position beating hold?</h1>
         <p className="lead">
           Paste a Solana address to compare each open Orca position with simply holding the tokens
-          it was funded with, in the pool’s own price. Everything runs in this tab: the address
-          leaves it only in requests to the RPC endpoint you choose.
+          it was funded with, in the pool’s own price. The calculation runs in this tab. The address
+          leaves it only in RPC requests: through this site’s relay, which forwards them to Helius
+          and keeps nothing, or straight to your own endpoint if you paste one.
         </p>
       </header>
 
@@ -149,12 +148,12 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
           )}
         </div>
         <div className="field field-rpc">
-          <label htmlFor="rpc">RPC endpoint</label>
+          <label htmlFor="rpc">Your RPC endpoint (optional)</label>
           <input
             id="rpc"
             className="num"
             value={rpcUrl}
-            placeholder="https://mainnet.helius-rpc.com/?api-key=…"
+            placeholder="Leave empty to use this site's relay"
             onChange={(event) => {
               setRpcUrl(event.target.value);
             }}
@@ -173,8 +172,8 @@ export function App({ read = readWallet, loadReport = loadFeeReport }: AppProps)
           Read
         </button>
         <p className="form-note">
-          Use your own endpoint: the public Solana endpoints refuse requests from browsers. Free
-          tiers exist (Helius, QuickNode, Alchemy). Neither value is saved.
+          With your own endpoint the relay is skipped. Public Solana endpoints refuse browsers, so
+          it needs a key (free tiers exist). Neither value is saved.
         </p>
       </form>
 
@@ -283,6 +282,11 @@ function Results({
       </div>
     </>
   );
+}
+
+/** The site's relay (web/functions/rpc.ts), on the page's own origin. */
+export function relayUrl(origin: string = window.location.origin): string {
+  return new URL('/rpc', origin).href;
 }
 
 function isHttpsUrl(value: string): boolean {

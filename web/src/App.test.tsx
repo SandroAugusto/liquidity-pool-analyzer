@@ -18,10 +18,11 @@ const NO_REPORT: LoadFeeReport = () => Promise.resolve(null);
 const REPORT: LoadFeeReport = () => Promise.resolve(feeReport());
 
 const RPC = 'https://rpc.example.invalid/?api-key=fake';
+const ENDPOINT = 'Your RPC endpoint (optional)';
 
 function fill(address: string, rpc: string = RPC): void {
   fireEvent.change(screen.getByLabelText('Solana address'), { target: { value: address } });
-  fireEvent.change(screen.getByLabelText('RPC endpoint'), { target: { value: rpc } });
+  fireEvent.change(screen.getByLabelText(ENDPOINT), { target: { value: rpc } });
   fireEvent.click(screen.getByRole('button', { name: 'Read' }));
 }
 
@@ -49,13 +50,18 @@ describe('App', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('asks for an endpoint, since none is filled in', () => {
-    const read = vi.fn<Read>();
+  it('reads through the relay on the page origin when no endpoint is given', async () => {
+    const read = vi.fn<Read>(() => Promise.resolve([]));
     render(<App loadReport={NO_REPORT} read={read} />);
-    expect(screen.getByLabelText<HTMLInputElement>('RPC endpoint').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(ENDPOINT).value).toBe('');
     fill(ADDRESS, '');
-    expect(screen.getByText('Paste the address of your RPC endpoint.')).toBeDefined();
-    expect(read).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(read).toHaveBeenCalledWith(
+        ADDRESS,
+        `${window.location.origin}/rpc`,
+        expect.anything(),
+      );
+    });
   });
 
   it('refuses an endpoint that is not https', () => {
